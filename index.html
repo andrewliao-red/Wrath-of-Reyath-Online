@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Wrath of Reyath online board game prototype">
   <title>Wrath of Reyath | Board Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  >
   <link rel="stylesheet" href="style.css">
 
   <script type="importmap">
@@ -21,7 +27,239 @@
 </head>
 
 <body>
-  <div class="game-setup-layer" id="game-setup-layer">
+  <section
+    class="pre-game-page pre-game-home"
+    id="pre-game-home"
+    aria-labelledby="home-title"
+  >
+    <div class="home-background-placeholder" aria-hidden="true">
+      <span>Homepage artwork placeholder</span>
+    </div>
+
+    <div class="home-title-lockup">
+      <p class="home-eyebrow">An online cooperative board game</p>
+      <h1 id="home-title">
+        <span>Wrath of Reyath</span>
+        <strong>Online</strong>
+      </h1>
+    </div>
+
+    <nav class="home-menu" aria-label="Main menu">
+      <button class="home-menu-button" id="home-play" type="button">
+        <span>01</span> Play
+      </button>
+      <button class="home-menu-button" id="home-archive" type="button">
+        <span>02</span> Archive
+      </button>
+      <button class="home-menu-button" id="home-about" type="button">
+        <span>03</span> About
+      </button>
+    </nav>
+  </section>
+
+  <section
+    class="pre-game-page archive-page"
+    id="archive-page"
+    aria-labelledby="archive-title"
+    hidden
+  >
+    <header class="pre-game-header">
+      <button class="pre-game-back" type="button" data-pre-game-back>
+        ← Main menu
+      </button>
+      <div>
+        <p class="pre-game-kicker">Thayer Street records</p>
+        <h1 id="archive-title">The Archive</h1>
+        <p>
+          Inspect the characters, decks, locations, and changing road conditions
+          that make up Wrath of Reyath.
+        </p>
+      </div>
+    </header>
+
+    <nav class="archive-tabs" aria-label="Archive categories">
+      <button class="archive-tab is-active" type="button" data-archive-tab="characters" aria-pressed="true">
+        Characters
+      </button>
+      <button class="archive-tab" type="button" data-archive-tab="cards" aria-pressed="false">
+        Cards
+      </button>
+      <button class="archive-tab" type="button" data-archive-tab="locations" aria-pressed="false">
+        Locations
+      </button>
+      <button class="archive-tab" type="button" data-archive-tab="weather" aria-pressed="false">
+        Weather / Road
+      </button>
+    </nav>
+
+    <div class="archive-content">
+      <section class="archive-panel is-active" data-archive-panel="characters">
+        <header class="archive-panel-heading">
+          <p>Animated field roster</p>
+          <h2>Characters</h2>
+        </header>
+        <div class="archive-character-grid" id="archive-characters"></div>
+      </section>
+
+      <section class="archive-panel" data-archive-panel="cards" hidden>
+        <header class="archive-panel-heading">
+          <p>Six routes through chance</p>
+          <h2>Card Decks</h2>
+        </header>
+        <p class="archive-instruction">
+          Every deck begins number-side up. Choose a deck to inspect every card inside it.
+        </p>
+        <div class="archive-deck-grid" id="archive-decks"></div>
+        <section class="archive-card-browser" id="archive-card-browser" aria-live="polite">
+          <p>Select one of the numbered decks above.</p>
+        </section>
+      </section>
+
+      <section class="archive-panel" data-archive-panel="locations" hidden>
+        <header class="archive-panel-heading">
+          <p>Sixteen sites across the district</p>
+          <h2>Location Tiles</h2>
+        </header>
+        <div class="archive-location-grid" id="archive-locations"></div>
+      </section>
+
+      <section class="archive-panel" data-archive-panel="weather" hidden>
+        <header class="archive-panel-heading">
+          <p>The road changes the rules</p>
+          <h2>Weather / Road Tiles</h2>
+        </header>
+        <div class="archive-weather-grid" id="archive-weather"></div>
+      </section>
+    </div>
+  </section>
+
+  <section
+    class="pre-game-page about-page"
+    id="about-page"
+    aria-labelledby="about-title"
+    hidden
+  >
+    <header class="pre-game-header">
+      <button class="pre-game-back" type="button" data-pre-game-back>
+        ← Main menu
+      </button>
+      <div>
+        <p class="pre-game-kicker">Project notes</p>
+        <h1 id="about-title">About the Game</h1>
+      </div>
+    </header>
+
+    <div class="about-content">
+      <article class="about-lead">
+        <p class="about-section-number">01 / What is it?</p>
+        <h2>A cooperative chase through Thayer Street</h2>
+        <p>
+          Wrath of Reyath — Online is a digital board game in which one to four
+          characters work together against the Reyath, a roaming creature that
+          hunts activity, noise, and attention. Players draw cards, collect food
+          and armor, survive changing weather, cross the district, and confront
+          the Reyath before the board is demolished around them.
+        </p>
+      </article>
+
+      <article>
+        <p class="about-section-number">02 / Origins and background</p>
+        <h2>Everyday Providence becomes the game board</h2>
+        <p>
+          The project transforms Thayer Street into a fast, unpredictable fantasy
+          setting. Restaurants, stores, traffic, crowds, noise, and weather are not
+          decoration: they become resources, hazards, movement rules, and reasons
+          a character may survive or fall. The familiar street is reimagined as a
+          place where the environment can be as dangerous as the monster.
+        </p>
+      </article>
+
+      <article>
+        <p class="about-section-number">03 / The physical game</p>
+        <h2>Built first as a tabletop prototype</h2>
+        <p>
+          Wrath of Reyath began as a physical board game made from location tiles,
+          a central weather road, six card decks, player inventories, character
+          pieces, and dice. Its original rules established the cooperative turn
+          structure, card-driven movement, environmental conditions, and the
+          Reyath's pursuit across the board.
+        </p>
+      </article>
+
+      <article>
+        <p class="about-section-number">04 / Why take it online?</p>
+        <h2>Making the imagined action visible</h2>
+        <p>
+          The online version preserves the tabletop foundation while adding what
+          the physical version could only suggest: a navigable 3D board, animated
+          sprites, automatic rule tracking, card reveals, visual effects, bots,
+          autoplay, combat sequences, and guided onboarding. The goal is not merely
+          to reproduce the board, but to turn its implied fantasy into a readable,
+          animated experience.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <div class="narrative-layer" id="narrative-layer" hidden>
+    <section
+      class="narrative-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="narrative-title"
+      aria-describedby="narrative-summary"
+    >
+      <header class="narrative-header">
+        <p class="narrative-kicker">Welcome to Thayer Street</p>
+        <h1 id="narrative-title">Wrath of Reyath</h1>
+        <p id="narrative-summary">
+          Thayer Street is a crowded Providence district of shops, restaurants,
+          traffic, weather, and noise. Tonight, those everyday conditions have
+          become part of a survival game.
+        </p>
+      </header>
+
+      <div class="narrative-grid">
+        <article>
+          <p class="narrative-number">01</p>
+          <h2>The threat</h2>
+          <p>
+            The Reyath is a creature from the Hollow. It follows activity,
+            notice, and noise while attacking players and demolishing locations.
+          </p>
+        </article>
+
+        <article>
+          <p class="narrative-number">02</p>
+          <h2>Your team</h2>
+          <p>
+            Your characters are trapped in the district. Draw cards, gather
+            food and armor, cross the board, and cooperate against the Reyath.
+          </p>
+        </article>
+
+        <article>
+          <p class="narrative-number">03</p>
+          <h2>Your objective</h2>
+          <p>
+            Reduce the Reyath's health to zero. Entering its tile begins combat,
+            where successful dice rolls damage it and force it back to the Hollow.
+          </p>
+        </article>
+      </div>
+
+      <div class="narrative-outcomes" aria-label="Victory and defeat conditions">
+        <p><strong>Victory:</strong> Defeat the Reyath before the district falls.</p>
+        <p><strong>Defeat:</strong> Every player loses all health, or every location is demolished.</p>
+      </div>
+
+      <button class="narrative-continue-button" id="narrative-continue" type="button">
+        Continue to player setup
+      </button>
+    </section>
+  </div>
+
+  <div class="game-setup-layer" id="game-setup-layer" hidden>
     <section
       class="game-setup-dialog"
       role="dialog"
@@ -195,6 +433,36 @@
 
     <p class="load-message" id="load-message" role="status" hidden></p>
   </main>
+
+  <div
+    class="tutorial-layer"
+    id="tutorial-layer"
+    hidden
+  >
+    <aside
+      class="tutorial-panel"
+      id="tutorial-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-live="polite"
+      aria-labelledby="tutorial-title"
+      aria-describedby="tutorial-description tutorial-hint"
+    >
+      <p class="tutorial-progress" id="tutorial-progress">First-turn tutorial</p>
+      <h2 id="tutorial-title">Roll the dice</h2>
+      <p id="tutorial-description">
+        Select Roll Dice to determine which deck supplies your card.
+      </p>
+      <p class="tutorial-hint" id="tutorial-hint">Required action: Roll dice</p>
+      <button
+        class="tutorial-continue-button"
+        id="tutorial-continue"
+        type="button"
+      >
+        Continue tutorial
+      </button>
+    </aside>
+  </div>
 
   <div class="card-draw-layer" id="card-draw-layer" hidden>
     <section

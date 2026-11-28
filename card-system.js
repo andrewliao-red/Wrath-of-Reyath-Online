@@ -42,7 +42,8 @@ const cardGameState = {
     movement: 0,
     awareness: 0,
     stunnedTurns: 0,
-    state: "dormant"
+    state: "dormant",
+    intent: "hunt"
   },
   destroyedLocations: new Set(),
   players: new Map()
@@ -112,6 +113,7 @@ function initializeCardSystem(data, playerId = 1) {
   cardGameState.reyath.stunnedTurns = 0;
   cardGameState.reyath.state =
     reyathData.state ?? reyathRules.startingState ?? "dormant";
+  cardGameState.reyath.intent = "hunt";
 
   data.players.forEach((player) => {
     cardGameState.players.set(
@@ -538,6 +540,17 @@ function queryAutomationMode(playerId) {
   return detail;
 }
 
+function getAutomationDelay(milliseconds) {
+  const speedMultiplier = Math.min(
+    2,
+    Math.max(
+      0.1,
+      Number(gameData?.rules?.automation?.speedMultiplier) || 1
+    )
+  );
+  return Math.round(milliseconds / speedMultiplier);
+}
+
 function chooseAutomatedCardAction(deck, card, player, mode) {
   if (mode.autoplay) return "use";
   if (!player || player.inventory.length >= player.inventoryCapacity) {
@@ -600,7 +613,7 @@ function resolvePendingDrawAutomatically() {
     } else {
       usePendingCard();
     }
-  }, 520);
+  }, getAutomationDelay(520));
   return true;
 }
 
@@ -741,6 +754,67 @@ function drawRandomCard(deck, { favorPlayer = false } = {}) {
   };
 }
 
+function drawReyathCard(
+  deck,
+  { intent = "hunt", canDemolishCurrentTile = false } = {}
+) {
+  const demolitionCard = deck.cards.find(
+    (card) => card.id === "demolition"
+  );
+  const otherCards = deck.cards.filter(
+    (card) => card.id !== "demolition"
+  );
+  const configuredChance = Number(
+    gameData?.rules?.reyath?.demolitionDrawChance
+  );
+  const demolitionChance = clamp(
+    Number.isFinite(configuredChance) ? configuredChance : 0.4,
+    0,
+    1
+  );
+
+  if (!demolitionCard || otherCards.length === 0) {
+    return drawRandomCard(deck);
+  }
+
+  /*
+    Hunt turns cannot draw Demolition. Ruin turns may draw it only while
+    Reyath is standing on a location that can actually be demolished. This
+    keeps the 50/50 strategic intent separate from the 40% card chance.
+  */
+  if (intent !== "ruin" || !canDemolishCurrentTile) {
+    const otherDraw = drawRandomCard({
+      ...deck,
+      cards: otherCards
+    });
+
+    return {
+      card: otherDraw.card,
+      index: deck.cards.indexOf(otherDraw.card),
+      probability: otherDraw.probability
+    };
+  }
+
+  if (Math.random() < demolitionChance) {
+    return {
+      card: demolitionCard,
+      index: deck.cards.indexOf(demolitionCard),
+      probability: demolitionChance
+    };
+  }
+
+  const otherDraw = drawRandomCard({
+    ...deck,
+    cards: otherCards
+  });
+
+  return {
+    card: otherDraw.card,
+    index: deck.cards.indexOf(otherDraw.card),
+    probability: (1 - demolitionChance) * otherDraw.probability
+  };
+}
+
 function handleDiceResult(result, playerId) {
   if (!gameData) return;
 
@@ -774,7 +848,27 @@ function handleDiceResult(result, playerId) {
     return;
   }
 
-  const draw = drawRandomCard(deck, { favorPlayer: true });
+  const tutorialDraw = {
+    playerId: activePlayerId,
+    deckNumber: Number(result),
+    cardId: null
+  };
+  window.dispatchEvent(
+    new CustomEvent("wrath:tutorial-card-query", {
+      detail: tutorialDraw
+    })
+  );
+
+  const forcedCardIndex = tutorialDraw.cardId
+    ? deck.cards.findIndex((card) => card.id === tutorialDraw.cardId)
+    : -1;
+  const draw = forcedCardIndex >= 0
+    ? {
+        card: deck.cards[forcedCardIndex],
+        index: forcedCardIndex,
+        probability: 1
+      }
+    : drawRandomCard(deck, { favorPlayer: true });
   pendingDraw = {
     deck,
     card: draw.card,
@@ -815,7 +909,10 @@ function openForcedDraw(deckId, playerId) {
   return true;
 }
 
-function handleReyathTurnDraw(completion) {
+function handleReyathTurnDraw(
+  completion,
+  { intent = "hunt", canDemolishCurrentTile = false } = {}
+) {
   if (!gameData || pendingDraw) {
     completion?.({ resolved: false });
     return false;
@@ -829,7 +926,10 @@ function handleReyathTurnDraw(completion) {
     return false;
   }
 
-  const draw = drawRandomCard(deck);
+  const draw = drawReyathCard(deck, {
+    intent,
+    canDemolishCurrentTile
+  });
   pendingDraw = {
     deck,
     card: draw.card,
@@ -838,6 +938,7 @@ function handleReyathTurnDraw(completion) {
     playerId: activePlayerId,
     source: "reyath-turn",
     actor: "reyath",
+    intent,
     completion
   };
 
@@ -880,7 +981,7 @@ function openCardDraw() {
 
   cardKicker.textContent =
     isReyathTurn
-      ? `Reyath's turn · Deck ${deck.code}`
+      ? `Reyath's ${pendingDraw.intent ?? "hunt"} intent · Deck ${deck.code}`
       : `Dice ${deck.number} · ${deck.name}`;
   cardTitle.textContent = isReyathTurn
     ? `Reyath draws from Deck ${deck.code}`
@@ -949,6 +1050,16 @@ function openCardDraw() {
     storeCardButton.textContent = inventoryFull
       ? "Inventory full"
       : "Store in inventory";
+
+    window.dispatchEvent(
+      new CustomEvent("wrath:card-choice-required", {
+        detail: {
+          deck,
+          card,
+          playerId: pendingDraw.playerId
+        }
+      })
+    );
 
     useCardButton.focus();
     resolvePendingDrawAutomatically();
@@ -1078,6 +1189,15 @@ function storePendingCard() {
     `${card.name} is moving into ${player.name}'s inventory. ${movementResolution}`;
 
   animateCardToInventory(deck, card, targetSlot, () => {
+    window.dispatchEvent(
+      new CustomEvent("wrath:card-stored", {
+        detail: {
+          deck,
+          card,
+          playerId
+        }
+      })
+    );
     useCardButton.disabled = false;
     closeCardDraw(
       `${player.name} stored ${card.name}.`
@@ -1415,14 +1535,19 @@ function applyCardEffects(deck, card, options = {}) {
         break;
 
       case "monster-teleport": {
-        const mostNoticedPlayer = [...cardGameState.players.values()]
-          .filter((player) => !player.defeated)
-          .sort((first, second) =>
-            Number(second.notice) - Number(first.notice) ||
-            first.id - second.id
-          )[0];
+        const ruinIntent = cardGameState.reyath.intent === "ruin";
+        const mostNoticedPlayer = ruinIntent
+          ? null
+          : [...cardGameState.players.values()]
+              .filter((player) => !player.defeated)
+              .sort((first, second) =>
+                Number(second.notice) - Number(first.notice) ||
+                first.id - second.id
+              )[0];
         const teleportDetail = {
-          destination: effect.destination,
+          destination: ruinIntent
+            ? "demolition-target"
+            : effect.destination,
           targetPlayerId: mostNoticedPlayer?.id ?? null,
           card,
           deck,
@@ -1813,8 +1938,39 @@ window.addEventListener("wrath:reyath-card-draw", (event) => {
   if (!event.detail) return;
 
   event.detail.handled = handleReyathTurnDraw(
-    event.detail.complete
+    event.detail.complete,
+    {
+      intent: event.detail.intent,
+      canDemolishCurrentTile:
+        event.detail.canDemolishCurrentTile
+    }
   );
+});
+
+window.addEventListener("wrath:reyath-intent", (event) => {
+  cardGameState.reyath.intent =
+    event.detail?.intent === "ruin" ? "ruin" : "hunt";
+});
+
+window.addEventListener("wrath:notice-change-request", (event) => {
+  if (!event.detail) return;
+
+  const player = cardGameState.players.get(
+    Number(event.detail.playerId)
+  );
+  if (!player) return;
+
+  const amount = Number(event.detail.amount) || 0;
+  player.notice = Math.max(0, Number(player.notice) + amount);
+  event.detail.applied = true;
+  event.detail.notice = player.notice;
+  emitGameStateUpdate("anti-camp-notice");
+  requestAnimationFrame(decorateInventories);
+});
+
+window.addEventListener("wrath:anti-camp-strong-winds", () => {
+  cardGameState.currentWeather = "strong-winds";
+  emitGameStateUpdate("anti-camp-strong-winds");
 });
 
 window.addEventListener("wrath:reyath-state-change", (event) => {

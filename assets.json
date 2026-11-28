@@ -24,7 +24,30 @@
       "successfulEncounterRetreat": "hollow",
       "noiseRequiresActiveReyath": true,
       "baseMovesPerTurn": 1,
-      "movementStrategy": "nearest-player"
+      "movementStrategy": "balanced-intent",
+      "demolitionDrawChance": 0.4,
+      "antiCamping": {
+        "intentBag": [
+          "ruin",
+          "ruin",
+          "hunt",
+          "hunt"
+        ],
+        "strongWindsChance": 0.75,
+        "strongWindsCooldownRounds": 2,
+        "lowerRowThreshold": 3,
+        "hollowNoticePenalty": 2,
+        "adjacentNoticePenalty": 1,
+        "reformingUntilNextTurn": true
+      },
+      "homeTurfCombat": {
+        "radius": 1,
+        "playerSuccessChance": 0.25,
+        "reyathSuccessChance": 0.75,
+        "minimumRetaliationDamage": 1,
+        "singleChallenger": true,
+        "retaliationHitsAllOccupants": true
+      }
     },
     "balance": {
       "playerDeckRollWeights": {
@@ -57,6 +80,7 @@
     },
     "automation": {
       "thinkDelay": 420,
+      "speedMultiplier": 0.5,
       "defaultHumanPlayers": 1,
       "strategies": {
         "Baron Scorch": {
@@ -86,6 +110,13 @@
           "finishWhenHealthAtOrBelow": 1,
           "cautionDistance": 1,
           "randomStepChance": 0.3
+        },
+        "Jaune Knight": {
+          "style": "defensive",
+          "preferredAxis": "row",
+          "finishWhenHealthAtOrBelow": 2,
+          "cautionDistance": 1,
+          "randomStepChance": 0.05
         }
       }
     },
@@ -103,7 +134,8 @@
       "destroyedTint": "#ff3030",
       "destroyedTilesRemainTraversable": true,
       "playersTakeAutomaticDamage": false,
-      "hollowIsIndestructible": true
+      "hollowIsIndestructible": false,
+      "hollowProtectedUntilLast": true
     },
     "priority2": {
       "roadRow": 2,
@@ -1748,11 +1780,27 @@
         "column": 0,
         "row": 4
       }
+    },
+    {
+      "id": 5,
+      "name": "Player 5",
+      "characterName": "Jaune Knight",
+      "sprite": "pictures-textures-assets/characters/knight-oc/JauneKnight.png",
+      "scale": 1.2,
+      "startPosition": {
+        "column": 0,
+        "row": 4
+      }
     }
   ],
   "reyath": {
     "name": "Reyath",
     "sprite": "pictures-textures-assets/characters/reyath/reyath.png",
+    "magicCircle": {
+      "sprite": "pictures-textures-assets/characters/reyath/magic-circle.png",
+      "scale": 0.65,
+      "rotationDuration": 7500
+    },
     "health": 20,
     "maxHealth": 20,
     "state": "dormant",

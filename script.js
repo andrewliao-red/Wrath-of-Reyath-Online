@@ -21,6 +21,10 @@ const dice = document.querySelector("#dice");
 const diceStatus = document.querySelector("#dice-status");
 const rollButton = document.querySelector("#roll-button");
 const loadMessage = document.querySelector("#load-message");
+const narrativeLayer = document.querySelector("#narrative-layer");
+const narrativeContinueButton = document.querySelector(
+  "#narrative-continue"
+);
 const gameSetupLayer = document.querySelector("#game-setup-layer");
 const playerCountDecreaseButton = document.querySelector(
   "#player-count-decrease"
@@ -70,6 +74,35 @@ const gameOverKicker = document.querySelector("#game-over-kicker");
 const gameOverTitle = document.querySelector("#game-over-title");
 const gameOverMessage = document.querySelector("#game-over-message");
 const restartGameButton = document.querySelector("#restart-game");
+const tutorialLayer = document.querySelector("#tutorial-layer");
+const tutorialPanel = document.querySelector("#tutorial-panel");
+const tutorialProgress = document.querySelector("#tutorial-progress");
+const tutorialTitle = document.querySelector("#tutorial-title");
+const tutorialDescription = document.querySelector(
+  "#tutorial-description"
+);
+const tutorialHint = document.querySelector("#tutorial-hint");
+const tutorialContinueButton = document.querySelector(
+  "#tutorial-continue"
+);
+const preGameHome = document.querySelector("#pre-game-home");
+const archivePage = document.querySelector("#archive-page");
+const aboutPage = document.querySelector("#about-page");
+const homePlayButton = document.querySelector("#home-play");
+const homeArchiveButton = document.querySelector("#home-archive");
+const homeAboutButton = document.querySelector("#home-about");
+const preGameBackButtons = document.querySelectorAll(
+  "[data-pre-game-back]"
+);
+const archiveTabs = document.querySelectorAll("[data-archive-tab]");
+const archivePanels = document.querySelectorAll("[data-archive-panel]");
+const archiveCharacters = document.querySelector("#archive-characters");
+const archiveDecks = document.querySelector("#archive-decks");
+const archiveCardBrowser = document.querySelector(
+  "#archive-card-browser"
+);
+const archiveLocations = document.querySelector("#archive-locations");
+const archiveWeather = document.querySelector("#archive-weather");
 
 // =====================================================
 // FALLBACK DATA
@@ -83,6 +116,464 @@ const fallbackCardTexture = {
   accent: "#737373",
   scale: 10
 };
+
+const DEFAULT_IDLE_FRAME_DURATION = 250;
+
+const idleAnimationLibrary = {
+  "baronscorch.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/baron-scorch-oc/idle-baron/baron-idle-1.png",
+      "pictures-textures-assets/characters/baron-scorch-oc/idle-baron/baron-idle-2.png",
+      "pictures-textures-assets/characters/baron-scorch-oc/idle-baron/baron-idle-3.png"
+    ]
+  },
+  "elf-archer.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/elf-oc/idle-elf/elf-idle-1.png",
+      "pictures-textures-assets/characters/elf-oc/idle-elf/elf-idle-2.png",
+      "pictures-textures-assets/characters/elf-oc/idle-elf/elf-idle-3.png"
+    ]
+  },
+  "harrywizard.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/hari-wizard-oc/idle-hari/wizard-idle-1.png",
+      "pictures-textures-assets/characters/hari-wizard-oc/idle-hari/wizard-idle-2.png",
+      "pictures-textures-assets/characters/hari-wizard-oc/idle-hari/wizard-idle-3.png"
+    ]
+  },
+  "noobsaibot.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/khaos-agent-oc/idle-khaos/noob-idle-1.png",
+      "pictures-textures-assets/characters/khaos-agent-oc/idle-khaos/noob-idle-2.png",
+      "pictures-textures-assets/characters/khaos-agent-oc/idle-khaos/noob-idle-3.png"
+    ]
+  },
+  "jauneknight.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/knight-oc/idle-knight/knight-idle-1.png",
+      "pictures-textures-assets/characters/knight-oc/idle-knight/knight-idle-2.png",
+      "pictures-textures-assets/characters/knight-oc/idle-knight/knight-idle-3.png",
+      "pictures-textures-assets/characters/knight-oc/idle-knight/knight-idle04.png"
+    ]
+  },
+  "reyath.png": {
+    frameDuration: DEFAULT_IDLE_FRAME_DURATION,
+    frames: [
+      "pictures-textures-assets/characters/reyath/idle-reyath/reyath-1.png",
+      "pictures-textures-assets/characters/reyath/idle-reyath/reyath-2.png",
+      "pictures-textures-assets/characters/reyath/idle-reyath/reyath-3.png",
+      "pictures-textures-assets/characters/reyath/idle-reyath/reyath-4.png",
+      "pictures-textures-assets/characters/reyath/idle-reyath/reyath-5.png"
+    ]
+  }
+};
+
+/*
+  Per-character display scale defaults.
+
+  Any player can override this value by adding a positive `scale` number to
+  their entry in assets.json. The filename fallback keeps the Knight slightly
+  larger even if the scale property is omitted from the JSON data.
+*/
+const defaultCharacterScales = {
+  "jauneknight.png": 1.2
+};
+
+function getSpriteFileName(spritePath = "") {
+  return spritePath.split("/").pop()?.toLowerCase() ?? "";
+}
+
+function getCharacterScale(playerData = {}) {
+  const configuredScale = Number(playerData.scale);
+
+  if (Number.isFinite(configuredScale) && configuredScale > 0) {
+    return configuredScale;
+  }
+
+  return defaultCharacterScales[
+    getSpriteFileName(playerData.sprite)
+  ] ?? 1;
+}
+
+function getIdleAnimationConfig(spriteData = {}) {
+  const configuredAnimation =
+    spriteData.animations?.idle ?? spriteData.idleAnimation;
+  const fallbackAnimation =
+    idleAnimationLibrary[getSpriteFileName(spriteData.sprite)];
+  const animation = configuredAnimation ?? fallbackAnimation;
+
+  if (!animation || !Array.isArray(animation.frames)) return null;
+
+  const frames = animation.frames.filter(
+    (framePath) => typeof framePath === "string" && framePath.length > 0
+  );
+
+  if (frames.length === 0) return null;
+
+  return {
+    frameDuration: Math.max(
+      100,
+      Number(animation.frameDuration) || DEFAULT_IDLE_FRAME_DURATION
+    ),
+    frames
+  };
+}
+
+// =====================================================
+// PRIORITY 6.36 — PRE-GAME HOME, ARCHIVE + ABOUT
+// =====================================================
+
+const archiveAnimationTimers = new Set();
+
+function setPreGamePage(pageName = "home") {
+  const pages = {
+    home: preGameHome,
+    archive: archivePage,
+    about: aboutPage
+  };
+
+  Object.values(pages).forEach((page) => {
+    if (page) page.hidden = true;
+  });
+
+  const nextPage = pages[pageName] ?? preGameHome;
+  if (!nextPage) return;
+
+  nextPage.hidden = false;
+  nextPage.scrollTop = 0;
+
+  if (pageName === "home") {
+    window.setTimeout(() => homePlayButton?.focus(), 0);
+  } else {
+    window.setTimeout(
+      () => nextPage.querySelector("button")?.focus(),
+      0
+    );
+  }
+}
+
+function enterGameFromHome() {
+  [preGameHome, archivePage, aboutPage].forEach((page) => {
+    if (page) page.hidden = true;
+  });
+  narrativeLayer.hidden = false;
+  narrativeContinueButton?.focus();
+
+  requestAnimationFrame(() => {
+    resizeThreeBoard();
+    resizeDiceRenderer();
+  });
+}
+
+function setArchiveTab(tabName = "characters") {
+  archiveTabs.forEach((tab) => {
+    const isActive = tab.dataset.archiveTab === tabName;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-pressed", String(isActive));
+  });
+
+  archivePanels.forEach((panel) => {
+    const isActive = panel.dataset.archivePanel === tabName;
+    panel.classList.toggle("is-active", isActive);
+    panel.hidden = !isActive;
+  });
+}
+
+function createArchiveImage(source, altText, className = "") {
+  const image = document.createElement("img");
+  image.src = source ?? "";
+  image.alt = altText;
+  if (className) image.className = className;
+  image.loading = "lazy";
+  return image;
+}
+
+function animateArchivePortrait(image, spriteData = {}) {
+  const animation = getIdleAnimationConfig(spriteData);
+
+  if (!animation) {
+    image.src = spriteData.sprite ?? "";
+    return;
+  }
+
+  let frameIndex = 0;
+  image.src = animation.frames[frameIndex];
+
+  const timer = window.setInterval(() => {
+    frameIndex = (frameIndex + 1) % animation.frames.length;
+    image.src = animation.frames[frameIndex];
+  }, animation.frameDuration);
+
+  archiveAnimationTimers.add(timer);
+}
+
+function renderArchiveCharacters(data) {
+  if (!archiveCharacters) return;
+
+  archiveAnimationTimers.forEach((timer) => window.clearInterval(timer));
+  archiveAnimationTimers.clear();
+  archiveCharacters.replaceChildren();
+
+  const roster = [
+    ...(data.players ?? []).map((player) => ({
+      ...player,
+      archiveType: "Playable character"
+    })),
+    {
+      ...(data.reyath ?? {}),
+      characterName: data.reyath?.name ?? "Reyath",
+      archiveType: "The pursuing entity",
+      isReyath: true
+    }
+  ];
+
+  roster.forEach((character) => {
+    const card = document.createElement("article");
+    card.className = "archive-character-card";
+
+    const portrait = document.createElement("div");
+    portrait.className = "archive-character-portrait";
+
+    if (character.isReyath && character.magicCircle?.sprite) {
+      const circle = createArchiveImage(
+        character.magicCircle.sprite,
+        "",
+        "archive-magic-circle"
+      );
+      circle.setAttribute("aria-hidden", "true");
+      portrait.append(circle);
+    }
+
+    const image = createArchiveImage(
+      character.sprite,
+      `${character.characterName ?? character.name} animated portrait`
+    );
+    image.addEventListener("error", () => {
+      if (image.src.endsWith(character.sprite ?? "")) return;
+      image.src = character.sprite ?? "";
+    });
+    animateArchivePortrait(image, character);
+    portrait.append(image);
+
+    const copy = document.createElement("div");
+    copy.className = "archive-character-copy";
+    const type = document.createElement("small");
+    type.textContent = character.archiveType;
+    const name = document.createElement("h3");
+    name.textContent = character.characterName ?? character.name;
+    copy.append(type, name);
+
+    card.append(portrait, copy);
+    archiveCharacters.append(card);
+  });
+}
+
+function renderArchiveDeckCards(deck) {
+  if (!archiveCardBrowser) return;
+
+  archiveDecks?.querySelectorAll(".archive-deck").forEach((button) => {
+    button.classList.toggle(
+      "is-active",
+      button.dataset.deckId === deck.id
+    );
+  });
+
+  archiveCardBrowser.replaceChildren();
+
+  const header = document.createElement("header");
+  const title = document.createElement("h3");
+  title.textContent = `Deck ${deck.code} — ${deck.name}`;
+  const count = document.createElement("span");
+  count.textContent = `${deck.cards?.length ?? 0} cards`;
+  header.append(title, count);
+
+  const grid = document.createElement("div");
+  grid.className = "archive-card-grid";
+
+  (deck.cards ?? []).forEach((cardData) => {
+    const entry = document.createElement("article");
+    entry.className = "archive-card-entry";
+    const imageStage = document.createElement("div");
+    imageStage.className = "archive-card-image-stage";
+    const image = createArchiveImage(
+      `${deck.folder}/${cardData.file}`,
+      `${cardData.name} card`
+    );
+    image.style.transform = `rotate(${Number(deck.faceRotation) || 0}deg)`;
+    const name = document.createElement("strong");
+    name.textContent = cardData.name;
+    imageStage.append(image);
+    entry.append(imageStage, name);
+    grid.append(entry);
+  });
+
+  archiveCardBrowser.append(header, grid);
+}
+
+function renderArchiveDecks(data) {
+  if (!archiveDecks || !archiveCardBrowser) return;
+  archiveDecks.replaceChildren();
+  archiveCardBrowser.innerHTML =
+    "<p>Select one of the numbered decks above.</p>";
+
+  (data.decks ?? []).forEach((deck) => {
+    const button = document.createElement("button");
+    button.className = "archive-deck";
+    button.type = "button";
+    button.dataset.deckId = deck.id;
+    button.setAttribute(
+      "aria-label",
+      `Open Deck ${deck.code}: ${deck.name}`
+    );
+
+    const image = createArchiveImage(
+      deck.backImage,
+      `Number side for Deck ${deck.code}`
+    );
+    const copy = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = `Deck ${deck.code}`;
+    const category = document.createElement("small");
+    category.textContent = deck.name;
+    copy.append(name, category);
+    button.append(image, copy);
+    button.addEventListener("click", () => renderArchiveDeckCards(deck));
+    archiveDecks.append(button);
+  });
+}
+
+function renderArchiveLocations(data) {
+  if (!archiveLocations) return;
+  archiveLocations.replaceChildren();
+
+  const textureLibrary = data.textures?.board?.locations ?? {};
+  (data.board?.locations ?? []).forEach((location) => {
+    const texture = textureLibrary[location.texture] ?? {};
+    const entry = document.createElement("article");
+    entry.className = "archive-tile-entry";
+    const image = createArchiveImage(
+      texture.url,
+      `${location.name} location tile`
+    );
+    const name = document.createElement("strong");
+    name.textContent = location.name;
+    entry.append(image, name);
+    archiveLocations.append(entry);
+  });
+}
+
+function formatArchiveName(value = "") {
+  return value
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function renderArchiveWeather(data) {
+  if (!archiveWeather) return;
+  archiveWeather.replaceChildren();
+
+  const weatherStates = data.textures?.board?.weatherStates ?? {};
+  Object.entries(weatherStates).forEach(([stateName, texture]) => {
+    const entry = document.createElement("article");
+    entry.className = "archive-tile-entry";
+    const image = createArchiveImage(
+      texture.url,
+      `${formatArchiveName(stateName)} weather road tile`
+    );
+    const name = document.createElement("strong");
+    name.textContent = formatArchiveName(stateName);
+    entry.append(image, name);
+    archiveWeather.append(entry);
+  });
+}
+
+function renderPreGameArchive(data) {
+  renderArchiveCharacters(data);
+  renderArchiveDecks(data);
+  renderArchiveLocations(data);
+  renderArchiveWeather(data);
+  setArchiveTab("characters");
+}
+
+function preparePixelArtTexture(texture) {
+  if (!texture) return texture;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function loadIdleAnimationFrames(sprite, spriteData = {}) {
+  const animation = getIdleAnimationConfig(spriteData);
+
+  sprite.userData.defaultTexture = sprite.material.map;
+  sprite.userData.idleFrameDuration =
+    animation?.frameDuration ?? DEFAULT_IDLE_FRAME_DURATION;
+  sprite.userData.idleAnimationStartedAt = performance.now();
+  sprite.userData.idleFrameTextures = animation
+    ? new Array(animation.frames.length).fill(null)
+    : [];
+
+  if (!animation) return;
+
+  const loader = new THREE.TextureLoader();
+
+  animation.frames.forEach((framePath, frameIndex) => {
+    loader.load(
+      framePath,
+      (loadedTexture) => {
+        preparePixelArtTexture(loadedTexture);
+        sprite.userData.idleFrameTextures[frameIndex] = loadedTexture;
+      },
+      undefined,
+      () => {
+        console.warn(
+          `${sprite.name} idle frame could not be loaded: ${framePath}`
+        );
+      }
+    );
+  });
+}
+
+function setSpriteTexture(sprite, texture) {
+  if (!sprite?.material || !texture || sprite.material.map === texture) {
+    return;
+  }
+
+  sprite.material.map = texture;
+  sprite.material.needsUpdate = true;
+}
+
+function updateIdleFrameTexture(sprite, time, shouldAnimate) {
+  const defaultTexture = sprite?.userData.defaultTexture;
+  const frameTextures = sprite?.userData.idleFrameTextures ?? [];
+
+  if (!shouldAnimate || frameTextures.length === 0) {
+    setSpriteTexture(sprite, defaultTexture);
+    return;
+  }
+
+  const elapsed = Math.max(
+    0,
+    time - (sprite.userData.idleAnimationStartedAt ?? 0)
+  );
+  const frameDuration =
+    sprite.userData.idleFrameDuration ?? DEFAULT_IDLE_FRAME_DURATION;
+  const frameIndex =
+    Math.floor(elapsed / frameDuration) % frameTextures.length;
+
+  // A frame that is still loading falls back to the original sprite image.
+  setSpriteTexture(sprite, frameTextures[frameIndex] ?? defaultTexture);
+}
 
 const fallbackData = {
   gameTitle: "Wrath of Reyath",
@@ -183,11 +674,24 @@ const fallbackData = {
       characterName: "Khaos Agent",
       sprite: "pictures-textures-assets/characters/khaos-agent-oc/NoobSaibot.png",
       startPosition: { column: 0, row: 4 }
+    },
+    {
+      id: 5,
+      name: "Player 5",
+      characterName: "Jaune Knight",
+      sprite: "pictures-textures-assets/characters/knight-oc/JauneKnight.png",
+      scale: 1.2,
+      startPosition: { column: 0, row: 4 }
     }
   ],
   reyath: {
     name: "Reyath",
-    sprite: "pictures-textures-assets/characters/reyath/Reyath.png",
+    sprite: "pictures-textures-assets/characters/reyath/reyath.png",
+    magicCircle: {
+      sprite: "pictures-textures-assets/characters/reyath/magic-circle.png",
+      scale: 0.65,
+      rotationDuration: 7500
+    },
     startPosition: {
       column: 3,
       row: 4
@@ -210,6 +714,10 @@ let queuedReyathMovement = 0;
 let queuedReyathAttacks = [];
 let reyathMovementMode = "nearest-player";
 let reyathPatrolDirection = -1;
+let currentReyathIntent = "hunt";
+let reyathIntentBag = [];
+let strongWindsNextEligibleRound = 1;
+let reyathReforming = false;
 let pendingTurnCompletion = false;
 let gameStarted = false;
 let gameOver = false;
@@ -229,6 +737,15 @@ let currentReyathMaxHealth = 20;
 let autoplayEnabled = false;
 let automationRunId = 0;
 let automatedMovementRunning = false;
+let tutorialCompletionResolver = null;
+const tutorialState = {
+  active: false,
+  playerId: null,
+  step: "inactive",
+  firstMoveCompleted: false,
+  awaitingContinue: false,
+  pendingAction: null
+};
 const defeatedPlayerIds = new Set();
 const reducedMotionQuery = window.matchMedia(
   "(prefers-reduced-motion: reduce)"
@@ -338,6 +855,7 @@ const PLAYER_JUMP_HEIGHT = reducedMotionQuery.matches ? 0 : 1.1;
 
 let playerSprite = null;
 let reyathSprite = null;
+let reyathMagicCircleSprite = null;
 let playerMoving = false;
 let activePlayerMovement = 0;
 let reyathState = "dormant";
@@ -538,13 +1056,13 @@ function createLabelTexture(title, subtitle, isWeather = false) {
   context.textBaseline = "middle";
 
   context.fillStyle = isWeather ? "#ffffff" : "#d8d8d8";
-  context.font = "700 62px Arial, Helvetica, sans-serif";
+  context.font = "700 62px Cinzel, Georgia, serif";
   context.fillText(title.toUpperCase(), 512, 190);
 
   context.fillStyle = isWeather ? "#bdbdbd" : "#ffffff";
   context.font = isWeather
-    ? "700 88px Arial, Helvetica, sans-serif"
-    : "700 126px Arial, Helvetica, sans-serif";
+    ? "700 88px Cinzel, Georgia, serif"
+    : "700 126px Cinzel, Georgia, serif";
   context.fillText(subtitle.toUpperCase(), 512, 315);
 
   const texture = new THREE.CanvasTexture(labelCanvas);
@@ -605,7 +1123,7 @@ function createAxisLabelSprite(label, color) {
   context.fill();
 
   context.fillStyle = "#ffffff";
-  context.font = "700 64px Arial, Helvetica, sans-serif";
+  context.font = "700 64px Cinzel, Georgia, serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(label, 64, 67);
@@ -1124,6 +1642,17 @@ function getPlayerDisplayPoint(playerId, column, row) {
 
   point.x += xOffset;
   point.z += zOffset;
+
+  /*
+    Keep differently scaled characters planted on the board surface. Without
+    this adjustment, enlarging a sprite would make its lower edge sink into
+    the tile because every movement point uses the default sprite height.
+  */
+  const characterScale =
+    playerSprites.get(Number(playerId))?.userData.characterScale ?? 1;
+  point.y +=
+    (PLAYER_SPRITE_HEIGHT * (characterScale - 1)) / 2;
+
   return point;
 }
 
@@ -1137,6 +1666,8 @@ function createPlayerSprite(playerData = {}) {
   }
 
   const playerId = Number(playerData.id) || 1;
+  const characterScale = getCharacterScale(playerData);
+  const characterHeight = PLAYER_SPRITE_HEIGHT * characterScale;
   const textureLoader = new THREE.TextureLoader();
   let sprite = null;
 
@@ -1167,8 +1698,8 @@ function createPlayerSprite(playerData = {}) {
         imageWidth / imageHeight;
 
       sprite?.scale.set(
-          PLAYER_SPRITE_HEIGHT * aspectRatio,
-          PLAYER_SPRITE_HEIGHT,
+          characterHeight * aspectRatio,
+          characterHeight,
           1
         );
       if (sprite) {
@@ -1207,12 +1738,20 @@ function createPlayerSprite(playerData = {}) {
   sprite = new THREE.Sprite(material);
   sprite.name = playerData.name ?? `Player ${playerId}`;
   sprite.userData.playerId = playerId;
+  sprite.userData.characterScale = characterScale;
   sprite.scale.set(
-    PLAYER_SPRITE_HEIGHT,
-    PLAYER_SPRITE_HEIGHT,
+    characterHeight,
+    characterHeight,
     1
   );
   sprite.renderOrder = 10 + playerId;
+
+  /*
+    Idle frames deliberately inherit the world-space scale calculated from
+    the original full-size portrait. Their smaller pixel dimensions therefore
+    never make the character appear one-quarter as large on the board.
+  */
+  loadIdleAnimationFrames(sprite, playerData);
 
   const startPosition =
     playerData.startPosition ?? {
@@ -1264,6 +1803,17 @@ function createPlayerSprite(playerData = {}) {
 // REYATH SPRITE
 // =====================================================
 
+function getPositiveCssNumber(propertyName, fallback = 1) {
+  const rawValue = getComputedStyle(
+    document.documentElement
+  ).getPropertyValue(propertyName);
+  const parsedValue = Number.parseFloat(rawValue);
+
+  return Number.isFinite(parsedValue) && parsedValue > 0
+    ? parsedValue
+    : fallback;
+}
+
 function createReyathSprite(reyathData = {}) {
   if (!reyathData.sprite) {
     console.warn("Reyath does not have a sprite image.");
@@ -1274,8 +1824,18 @@ function createReyathSprite(reyathData = {}) {
     0.1,
     Number(reyathData.scale) || 2
   );
-  const reyathHeight =
+  const reyathWidthMultiplier = getPositiveCssNumber(
+    "--reyath-width",
+    1
+  );
+  const reyathHeightMultiplier = getPositiveCssNumber(
+    "--reyath-height",
+    1
+  );
+  const reyathBaseHeight =
     PLAYER_SPRITE_HEIGHT * sizeMultiplier;
+  const reyathHeight =
+    reyathBaseHeight * reyathHeightMultiplier;
   const textureLoader = new THREE.TextureLoader();
 
   const texture = textureLoader.load(
@@ -1290,7 +1850,7 @@ function createReyathSprite(reyathData = {}) {
       const aspectRatio = imageWidth / imageHeight;
 
       reyathSprite.scale.set(
-        reyathHeight * aspectRatio,
+        reyathBaseHeight * aspectRatio * reyathWidthMultiplier,
         reyathHeight,
         1
       );
@@ -1320,11 +1880,53 @@ function createReyathSprite(reyathData = {}) {
   reyathSprite = new THREE.Sprite(material);
   reyathSprite.name = reyathData.name ?? "Reyath";
   reyathSprite.scale.set(
-    reyathHeight,
+    reyathBaseHeight * reyathWidthMultiplier,
     reyathHeight,
     1
   );
   reyathSprite.renderOrder = 11;
+  loadIdleAnimationFrames(reyathSprite, reyathData);
+
+  const magicCircleData = reyathData.magicCircle ?? {};
+  const magicCirclePath = magicCircleData.sprite ??
+    "pictures-textures-assets/characters/reyath/magic-circle.png";
+  const magicCircleTexture = textureLoader.load(
+    magicCirclePath,
+    (loadedTexture) => preparePixelArtTexture(loadedTexture),
+    undefined,
+    () => {
+      console.warn(
+        `Reyath magic circle could not be loaded: ${magicCirclePath}`
+      );
+    }
+  );
+  preparePixelArtTexture(magicCircleTexture);
+
+  const magicCircleMaterial = new THREE.SpriteMaterial({
+    map: magicCircleTexture,
+    transparent: true,
+    alphaTest: 0.02,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    opacity: 0.92
+  });
+  const magicCircleScale = Math.max(
+    0.1,
+    Number(magicCircleData.scale) || 0.65
+  );
+
+  reyathMagicCircleSprite = new THREE.Sprite(magicCircleMaterial);
+  reyathMagicCircleSprite.name = "Reyath Magic Circle";
+  reyathMagicCircleSprite.scale.setScalar(
+    reyathHeight * magicCircleScale
+  );
+  reyathMagicCircleSprite.renderOrder = 10;
+  reyathMagicCircleSprite.userData.rotationDuration = Math.max(
+    100,
+    Number(magicCircleData.rotationDuration) || 7500
+  );
+  reyathMagicCircleSprite.userData.rotationStartedAt = performance.now();
 
   const startPosition =
     reyathData.startPosition ?? {
@@ -1371,11 +1973,12 @@ function createReyathSprite(reyathData = {}) {
     // Raise Reyath so the larger sprite still rests on the tile.
     reyathSprite.position.y =
       TILE_HEIGHT + 0.02 + reyathHeight / 2;
+    reyathMagicCircleSprite.position.copy(reyathSprite.position);
   }
 
   rememberSpriteRestPose(reyathSprite, reyathSprite.position.y);
 
-  boardGroup.add(reyathSprite);
+  boardGroup.add(reyathMagicCircleSprite, reyathSprite);
 }
 
 // =====================================================
@@ -1428,7 +2031,8 @@ function resolveDemolitionRequest(detail = {}) {
     saveRolls: [1, 2, 3],
     destroyRolls: [4, 5, 6],
     destroyedTint: "#ff3030",
-    hollowIsIndestructible: true,
+    hollowIsIndestructible: false,
+    hollowProtectedUntilLast: true,
     ...detail.rules
   };
   const tile = getLocationTileAt(
@@ -1442,8 +2046,39 @@ function resolveDemolitionRequest(detail = {}) {
     return;
   }
 
-  if (rules.hollowIsIndestructible && tile.userData.isHollow) {
-    detail.message = "The Hollow cannot be demolished.";
+  const remainingNonHollowLocations = [
+    ...locationTilesById.values()
+  ].filter(
+    (locationTile) =>
+      !locationTile.userData.isHollow &&
+      !locationTile.userData.destroyed
+  );
+
+  if (
+    tile.userData.isHollow &&
+    (
+      rules.hollowIsIndestructible ||
+      (
+        rules.hollowProtectedUntilLast &&
+        remainingNonHollowLocations.length > 0
+      )
+    )
+  ) {
+    const remainingCount = remainingNonHollowLocations.length;
+    detail.message = rules.hollowIsIndestructible
+      ? "The Hollow cannot be demolished."
+      : `The Hollow is protected while ${remainingCount} other location${remainingCount === 1 ? " remains" : "s remain"}.`;
+    window.dispatchEvent(
+      new CustomEvent("wrath:demolition-resolved", {
+        detail: {
+          destroyed: false,
+          saved: false,
+          protected: true,
+          locationId: tile.userData.locationId,
+          playerRolls: []
+        }
+      })
+    );
     return;
   }
 
@@ -1506,12 +2141,11 @@ function resolveDemolitionRequest(detail = {}) {
     })
   );
 
-  const destructibleLocations = [...locationTilesById.values()]
-    .filter((locationTile) => !locationTile.userData.isHollow);
+  const allLocations = [...locationTilesById.values()];
 
   if (
-    destructibleLocations.length > 0 &&
-    destructibleLocations.every(
+    allLocations.length > 0 &&
+    allLocations.every(
       (locationTile) => locationTile.userData.destroyed
     )
   ) {
@@ -1538,6 +2172,7 @@ function setReyathState(nextState) {
 }
 
 function moveReyathToHollow(damage = 1) {
+  reyathReforming = true;
   reyathPosition.column = reyathHollowPosition.column;
   reyathPosition.row = reyathHollowPosition.row;
 
@@ -1578,16 +2213,16 @@ function moveReyathToHollow(damage = 1) {
       reyathSprite.userData.isPathAnimating = false;
       reyathSprite.userData.animationState = "idle";
       resetSpriteVisuals(reyathSprite, 0.78);
-      setReyathState("dormant");
+      setReyathState("reforming");
     }
 
     requestAnimationFrame(animateRetreat);
   } else {
-    setReyathState("dormant");
+    setReyathState("reforming");
   }
 
   boardStatus.textContent =
-    `Reyath took ${damage} damage and retreated to the Hollow.`;
+    `Reyath took ${damage} damage, retreated to the Hollow, and is reforming until its next turn.`;
 }
 
 // =====================================================
@@ -1596,7 +2231,8 @@ function moveReyathToHollow(damage = 1) {
 
 function animatePlayerMovement(
   destinationColumn,
-  destinationRow
+  destinationRow,
+  { automated = false } = {}
 ) {
   if (
     gameOver ||
@@ -1633,13 +2269,17 @@ function animatePlayerMovement(
   const animationStart =
     performance.now();
 
+  const movementDuration = automated
+    ? PLAYER_MOVE_DURATION / getAutomationSpeedMultiplier()
+    : PLAYER_MOVE_DURATION;
+
   function animate(currentTime) {
     const elapsed =
       currentTime - animationStart;
 
     const progress =
       Math.min(
-        elapsed / PLAYER_MOVE_DURATION,
+        elapsed / movementDuration,
         1
       );
 
@@ -1759,7 +2399,10 @@ function animatePlayerMovement(
         column: destinationColumn,
         row: destinationRow
       });
-    } else if (activePlayerMovement === 0) {
+    } else if (
+      activePlayerMovement === 0 &&
+      !tutorialControlsPlayer()
+    ) {
       window.setTimeout(() => {
         completeActivePlayerTurn();
       }, 420);
@@ -1779,7 +2422,11 @@ function movePlayer(
     playerMoving ||
     encounterSequenceActive ||
     turnPhase !== "moving" ||
-    (isActivePlayerAutomated() && !automated)
+    (isActivePlayerAutomated() && !automated) ||
+    (
+      tutorialControlsPlayer() &&
+      !tutorialActionIsReady("move")
+    )
   ) {
     return;
   }
@@ -1867,7 +2514,8 @@ function movePlayer(
 
   animatePlayerMovement(
     nextColumn,
-    nextRow
+    nextRow,
+    { automated }
   );
 }
 
@@ -1900,9 +2548,419 @@ function movePlayersToOppositeSideOfRoad() {
   playGameSound("weather");
 }
 
+function getLivingPlayersInLowerRows() {
+  return [...playerPositions.entries()]
+    .filter(([playerId]) => !defeatedPlayerIds.has(Number(playerId)))
+    .filter(([, position]) => position.row === 3 || position.row === 4)
+    .map(([playerId, position]) => ({
+      playerId: Number(playerId),
+      position,
+      notice: Number(getPlayerAutomationSnapshot(playerId).notice) || 0
+    }));
+}
+
+function moveSelectedPlayersToUpperRows(players = []) {
+  players.forEach(({ playerId, position }) => {
+    const destinationRow = position.row === 4 ? 0 : 1;
+    position.row = destinationRow;
+
+    const sprite = playerSprites.get(playerId);
+    const destination = getPlayerDisplayPoint(
+      playerId,
+      position.column,
+      destinationRow
+    );
+
+    if (sprite && destination) {
+      sprite.position.copy(destination);
+      sprite.userData.groundY = destination.y;
+      setPlayerAnimationState(playerId, "perk", 720);
+    }
+  });
+
+  if (playerPositions.has(activePlayer)) {
+    playerPosition = playerPositions.get(activePlayer);
+    playerSprite = playerSprites.get(activePlayer);
+  }
+}
+
+async function maybeTriggerAntiCampStrongWinds() {
+  const rules = loadedGameData.rules?.reyath?.antiCamping ?? {};
+  const threshold = Math.max(3, Number(rules.lowerRowThreshold) || 3);
+  const triggerChance = THREE.MathUtils.clamp(
+    Number(rules.strongWindsChance) || 0.75,
+    0,
+    1
+  );
+  const cooldownRounds = Math.max(
+    0,
+    Number(rules.strongWindsCooldownRounds) || 2
+  );
+  const clusteredPlayers = getLivingPlayersInLowerRows();
+
+  if (
+    tutorialState.active ||
+    currentRound < strongWindsNextEligibleRound ||
+    clusteredPlayers.length < threshold ||
+    Math.random() >= triggerChance
+  ) {
+    return false;
+  }
+
+  const displacementCount = Math.min(
+    clusteredPlayers.length,
+    Math.floor(clusteredPlayers.length / 2) + 1
+  );
+  const displacedPlayers = [...clusteredPlayers]
+    .sort((first, second) =>
+      first.notice - second.notice ||
+      first.playerId - second.playerId
+    )
+    .slice(0, displacementCount);
+
+  strongWindsNextEligibleRound =
+    currentRound + cooldownRounds + 1;
+
+  window.dispatchEvent(
+    new CustomEvent("wrath:anti-camp-strong-winds", {
+      detail: {
+        playerIds: displacedPlayers.map((player) => player.playerId),
+        round: currentRound,
+        nextEligibleRound: strongWindsNextEligibleRound
+      }
+    })
+  );
+  window.dispatchEvent(
+    new CustomEvent("wrath:weather-change", {
+      detail: {
+        weather: "strong-winds",
+        texture: "normal",
+        source: "anti-camp"
+      }
+    })
+  );
+
+  moveSelectedPlayersToUpperRows(displacedPlayers);
+  playGameSound("weather");
+
+  const playerList = displacedPlayers
+    .map(({ playerId }) => `Player ${playerId}`)
+    .join(", ");
+  const message =
+    `${playerList} ${displacedPlayers.length === 1 ? "was" : "were"} blown to the upper side of Thayer Street.`;
+  boardStatus.textContent = message;
+  appendGameLog(
+    `Strong Winds broke up the crowd near the Hollow. ${message}`,
+    "damage"
+  );
+
+  await showTurnTransition(
+    "Strong Winds",
+    "The crowd around the Hollow disturbed the weather. A majority of the clustered party is scattered north.",
+    1150
+  );
+
+  return true;
+}
+
 // =====================================================
 // GAME SETUP + TURN INTERFACE
 // =====================================================
+
+const TUTORIAL_STEPS = {
+  waiting: {
+    number: 0,
+    title: "Tutorial preparing",
+    description:
+      "The first human-controlled character will complete one guided turn.",
+    hint: "Wait for the highlighted player's turn.",
+    target: null
+  },
+  roll: {
+    number: 1,
+    title: "Roll the dice",
+    description:
+      "The dice determines which numbered deck supplies your card. Select Roll Dice to begin.",
+    hint: "Select Continue Tutorial, then select Roll Dice.",
+    target: "roll"
+  },
+  draw: {
+    number: 2,
+    title: "Draw a card",
+    description:
+      "Your dice result selects a deck. Watch the numbered card flip over to reveal its effect.",
+    hint: "Select Continue Tutorial to draw and reveal the card.",
+    target: "decks"
+  },
+  card: {
+    number: 3,
+    title: "Use or store the card",
+    description:
+      "Use Now applies the full effect. Store keeps the card for later while granting its printed movement now.",
+    hint: "Select Continue Tutorial, then choose Store in Inventory or Use Now.",
+    target: "card"
+  },
+  move: {
+    number: 4,
+    title: "Move your character",
+    description:
+      "Use W, A, S, D or the arrow keys. Movement is orthogonal, never diagonal, and each valid tile costs one move.",
+    hint: "Select Continue Tutorial, then move at least one tile.",
+    target: "board"
+  },
+  finish: {
+    number: 5,
+    title: "Finish movement",
+    description:
+      "You may spend every available move or stop early. For this tutorial, end the turn after your first step.",
+    hint: "Select Continue Tutorial, then select Finish Movement.",
+    target: "finish"
+  },
+  watch: {
+    number: 6,
+    title: "Watch the Reyath's turn",
+    description:
+      "After the party finishes, the Reyath draws from Deck 06, moves, and executes its attack automatically.",
+    hint: "Select Continue Tutorial to release the turn and observe the Reyath.",
+    target: "board"
+  },
+  complete: {
+    number: 6,
+    title: "Tutorial complete",
+    description:
+      "You completed a full turn and witnessed the Reyath respond. The board will now reset before the real first round begins.",
+    hint: "Select Start the Game to restore every player and begin with Player 1.",
+    target: null
+  }
+};
+
+function getAutomationSpeedMultiplier() {
+  return THREE.MathUtils.clamp(
+    Number(loadedGameData.rules?.automation?.speedMultiplier) || 1,
+    0.1,
+    2
+  );
+}
+
+function clearTutorialTargets() {
+  document.querySelectorAll(".tutorial-target").forEach((element) => {
+    element.classList.remove("tutorial-target");
+  });
+}
+
+function getTutorialTarget(targetName) {
+  const targets = {
+    roll: rollButton,
+    decks: deckRow,
+    card: document.querySelector(".card-draw-dialog"),
+    board: boardViewport,
+    finish: finishMovementButton
+  };
+  return targets[targetName] ?? null;
+}
+
+function renderTutorialStep() {
+  if (!tutorialLayer || !tutorialPanel) return;
+  clearTutorialTargets();
+
+  if (!tutorialState.active) {
+    tutorialLayer.hidden = true;
+    tutorialPanel.removeAttribute("data-step");
+    return;
+  }
+
+  const step = TUTORIAL_STEPS[tutorialState.step] ?? TUTORIAL_STEPS.waiting;
+  const actionTarget = getTutorialTarget(step.target);
+
+  if (!tutorialState.awaitingContinue) {
+    tutorialLayer.hidden = true;
+    tutorialPanel.removeAttribute("data-step");
+    actionTarget?.classList.add("tutorial-target");
+    return;
+  }
+
+  tutorialLayer.hidden = false;
+  tutorialPanel.dataset.step = tutorialState.step;
+  tutorialProgress.textContent = step.number > 0
+    ? `First-turn tutorial · Step ${step.number} of 6`
+    : "First-turn tutorial";
+  tutorialTitle.textContent = step.title;
+  tutorialDescription.textContent = step.description;
+  tutorialHint.textContent = step.hint;
+  tutorialContinueButton.textContent = tutorialState.step === "complete"
+    ? "Start the game"
+    : "Continue tutorial";
+  tutorialContinueButton.classList.add("tutorial-target");
+
+  requestAnimationFrame(() => {
+    tutorialContinueButton.focus();
+  });
+}
+
+function setTutorialStep(step, { pendingAction = null } = {}) {
+  if (!tutorialState.active || !TUTORIAL_STEPS[step]) return;
+  tutorialState.step = step;
+  tutorialState.awaitingContinue = true;
+  tutorialState.pendingAction = pendingAction;
+  renderTutorialStep();
+  updateTurnInterface();
+}
+
+function tutorialActionIsReady(step, playerId = activePlayer) {
+  return Boolean(
+    tutorialControlsPlayer(playerId) &&
+    tutorialState.step === step &&
+    !tutorialState.awaitingContinue
+  );
+}
+
+function continueTutorialStep() {
+  if (!tutorialState.active || !tutorialState.awaitingContinue) return;
+
+  if (tutorialState.step === "complete") {
+    acknowledgeTutorialCompletion();
+    return;
+  }
+
+  const pendingAction = tutorialState.pendingAction;
+  tutorialState.pendingAction = null;
+  tutorialState.awaitingContinue = false;
+  renderTutorialStep();
+  updateTurnInterface();
+  pendingAction?.();
+}
+
+function initializeFirstTurnTutorial() {
+  const tutorialPlayer = loadedGameData.players.find(
+    (player) => player.controlType === "human"
+  );
+  tutorialState.active = Boolean(tutorialPlayer);
+  tutorialState.playerId = tutorialPlayer?.id ?? null;
+  tutorialState.step = tutorialPlayer ? "waiting" : "inactive";
+  tutorialState.firstMoveCompleted = false;
+  tutorialState.awaitingContinue = false;
+  tutorialState.pendingAction = null;
+  tutorialCompletionResolver = null;
+  renderTutorialStep();
+}
+
+function resetFirstTurnTutorial() {
+  tutorialState.active = false;
+  tutorialState.playerId = null;
+  tutorialState.step = "inactive";
+  tutorialState.firstMoveCompleted = false;
+  tutorialState.awaitingContinue = false;
+  tutorialState.pendingAction = null;
+  tutorialCompletionResolver = null;
+  renderTutorialStep();
+}
+
+function tutorialControlsPlayer(playerId = activePlayer) {
+  return Boolean(
+    tutorialState.active &&
+    Number(tutorialState.playerId) === Number(playerId)
+  );
+}
+
+function waitForTutorialCompletionAcknowledgement() {
+  if (!tutorialState.active || tutorialState.step !== "watch") {
+    return Promise.resolve(false);
+  }
+  setTutorialStep("complete");
+  return new Promise((resolve) => {
+    tutorialCompletionResolver = resolve;
+  });
+}
+
+function acknowledgeTutorialCompletion() {
+  if (!tutorialState.active || tutorialState.step !== "complete") return;
+  const resolve = tutorialCompletionResolver;
+  tutorialCompletionResolver = null;
+  tutorialState.active = false;
+  tutorialState.step = "inactive";
+  tutorialState.awaitingContinue = false;
+  tutorialState.pendingAction = null;
+  renderTutorialStep();
+  updateTurnInterface();
+  appendGameLog("First-turn tutorial completed.", "success");
+  resolve?.(true);
+}
+
+async function resetGameAfterTutorial() {
+  activePlayer = 1;
+  currentRound = 1;
+  gameOver = false;
+  turnPhase = "transitioning";
+  turnTransitioning = false;
+  pendingTurnCompletion = false;
+  encounterSequenceActive = false;
+  encounterFeedbackActive = false;
+  encounterRollRequest = null;
+  activeReyathCard = null;
+  queuedReyathMovement = 0;
+  queuedReyathAttacks = [];
+  reyathMovementMode = "nearest-player";
+  reyathPatrolDirection = -1;
+  currentReyathIntent = "hunt";
+  reyathIntentBag = [];
+  strongWindsNextEligibleRound = 1;
+  reyathReforming = false;
+  playerMoving = false;
+  activePlayerMovement = 0;
+  autoplayEnabled = false;
+  automationRunId += 1;
+  automatedMovementRunning = false;
+  defeatedPlayerIds.clear();
+  playerMovementBudgets.clear();
+  currentReyathMaxHealth = Math.max(
+    1,
+    Number(loadedGameData.reyath?.maxHealth) || 20
+  );
+  currentReyathHealth = THREE.MathUtils.clamp(
+    Number(loadedGameData.reyath?.health) || currentReyathMaxHealth,
+    0,
+    currentReyathMaxHealth
+  );
+
+  encounterLayer.hidden = true;
+  encounterLayer.classList.remove("is-visible", "is-interactive");
+  turnTransitionLayer.hidden = true;
+  turnTransitionLayer.classList.remove("is-visible");
+  boardEventLog?.replaceChildren();
+
+  window.dispatchEvent(new CustomEvent("wrath:reset-game"));
+
+  buildThreeBoard(
+    loadedGameData.board,
+    loadedGameData.textures?.board,
+    loadedGameData.players,
+    loadedGameData.reyath
+  );
+  renderPlayers(
+    loadedGameData.players,
+    loadedGameData.textures?.ui
+  );
+
+  window.dispatchEvent(
+    new CustomEvent("wrath:ready", {
+      detail: {
+        data: loadedGameData,
+        playerId: 1
+      }
+    })
+  );
+
+  diceStatus.textContent = "Tutorial complete. Player 1 begins the real game.";
+  boardStatus.textContent =
+    "The tutorial board was reset. Every player returned to the first location and Reyath returned to the Hollow.";
+  appendGameLog(
+    "Tutorial complete. A fresh game begins with Player 1.",
+    "success"
+  );
+  updateTurnInterface();
+
+  await beginPlayerTurn(1);
+}
 
 function getPlayerCountBounds() {
   const playerRules = loadedGameData.rules?.player ?? {};
@@ -1929,6 +2987,7 @@ function getConfiguredPlayer(playerId) {
 
 function isPlayerAutomated(playerId) {
   const player = getConfiguredPlayer(playerId);
+  if (tutorialControlsPlayer(playerId)) return false;
   return Boolean(
     player &&
     (
@@ -1948,7 +3007,9 @@ function getAutomationThinkDelay(multiplier = 1) {
     120,
     Number(loadedGameData.rules?.automation?.thinkDelay) || 420
   );
-  return Math.round(baseDelay * multiplier);
+  return Math.round(
+    (baseDelay / getAutomationSpeedMultiplier()) * multiplier
+  );
 }
 
 function getPlayerAutomationSnapshot(playerId) {
@@ -1993,7 +3054,8 @@ function getPlayerAutomationStrategy(playerId) {
 
 function updateAutoplayControl() {
   if (!autoplayToggleButton) return;
-  autoplayToggleButton.disabled = !gameStarted || gameOver;
+  autoplayToggleButton.disabled =
+    !gameStarted || gameOver || tutorialState.active;
   autoplayToggleButton.setAttribute(
     "aria-pressed",
     String(autoplayEnabled)
@@ -2003,7 +3065,7 @@ function updateAutoplayControl() {
 }
 
 function setAutoplayEnabled(enabled) {
-  if (!gameStarted || gameOver) return;
+  if (!gameStarted || gameOver || tutorialState.active) return;
   autoplayEnabled = Boolean(enabled);
   automationRunId += 1;
   updateAutoplayControl();
@@ -2060,7 +3122,11 @@ function updateTurnInterface() {
     playerMoving ||
     turnTransitioning ||
     pendingTurnCompletion ||
-    isActivePlayerAutomated();
+    isActivePlayerAutomated() ||
+    (
+      tutorialControlsPlayer() &&
+      !tutorialActionIsReady("finish")
+    );
 
   rollButton.disabled =
     !gameStarted ||
@@ -2068,7 +3134,11 @@ function updateTurnInterface() {
     turnPhase !== "awaiting-roll" ||
     diceState !== "idle" ||
     turnTransitioning ||
-    isActivePlayerAutomated();
+    isActivePlayerAutomated() ||
+    (
+      tutorialControlsPlayer() &&
+      !tutorialActionIsReady("roll")
+    );
 
   updateAutoplayControl();
 }
@@ -2217,6 +3287,7 @@ function configureGameSetup(data) {
     rosterId: `character-${index + 1}`,
     characterName: player.characterName ?? `Character ${index + 1}`,
     sprite: player.sprite,
+    scale: getCharacterScale(player),
     startPosition: {
       column: Number(player.startPosition?.column) || 0,
       row: Number(player.startPosition?.row) || 0
@@ -2259,12 +3330,23 @@ async function startConfiguredGame() {
     return;
   }
 
+  if (
+    !setupControlSelections
+      .slice(0, setupPlayerCount)
+      .includes("human")
+  ) {
+    gameSetupError.textContent =
+      "Choose at least one Player-controlled character to complete the required first-turn tutorial.";
+    return;
+  }
+
   startGameButton.disabled = true;
   loadedGameData.players = chosenCharacters.map((character, index) => ({
     id: index + 1,
     name: `Player ${index + 1}`,
     characterName: character.characterName,
     sprite: character.sprite,
+    scale: character.scale ?? 1,
     startPosition: { ...character.startPosition },
     controlType: setupControlSelections[index] ?? "bot"
   }));
@@ -2280,6 +3362,10 @@ async function startConfiguredGame() {
   queuedReyathAttacks = [];
   reyathMovementMode = "nearest-player";
   reyathPatrolDirection = -1;
+  currentReyathIntent = "hunt";
+  reyathIntentBag = [];
+  strongWindsNextEligibleRound = 1;
+  reyathReforming = false;
   pendingTurnCompletion = false;
   encounterSequenceActive = false;
   encounterFeedbackActive = false;
@@ -2320,6 +3406,7 @@ async function startConfiguredGame() {
 
   gameStarted = true;
   gameSetupLayer.hidden = true;
+  initializeFirstTurnTutorial();
 
   window.dispatchEvent(
     new CustomEvent("wrath:ready", {
@@ -2345,12 +3432,17 @@ function returnToGameSetup() {
   activeReyathCard = null;
   queuedReyathMovement = 0;
   queuedReyathAttacks = [];
+  currentReyathIntent = "hunt";
+  reyathIntentBag = [];
+  strongWindsNextEligibleRound = 1;
+  reyathReforming = false;
   defeatedPlayerIds.clear();
   playerMovementBudgets.clear();
   activePlayerMovement = 0;
   autoplayEnabled = false;
   automationRunId += 1;
   automatedMovementRunning = false;
+  resetFirstTurnTutorial();
   currentReyathMaxHealth = Math.max(
     1,
     Number(loadedGameData.reyath?.maxHealth) || 20
@@ -2390,10 +3482,16 @@ function finishActivePlayerMovement({ automated = false } = {}) {
     playerMoving ||
     encounterSequenceActive ||
     pendingTurnCompletion ||
-    (isActivePlayerAutomated() && !automated)
+    (isActivePlayerAutomated() && !automated) ||
+    (
+      tutorialControlsPlayer() &&
+      !tutorialActionIsReady("finish")
+    )
   ) {
     return;
   }
+
+  const tutorialFinish = tutorialActionIsReady("finish");
 
   activePlayerMovement = 0;
   playerMovementBudgets.set(activePlayer, 0);
@@ -2413,6 +3511,14 @@ function finishActivePlayerMovement({ automated = false } = {}) {
 
   boardStatus.textContent =
     `Player ${activePlayer} finished movement early.`;
+
+  if (tutorialFinish) {
+    setTutorialStep("watch", {
+      pendingAction: () => completeActivePlayerTurn()
+    });
+    return;
+  }
+
   completeActivePlayerTurn();
 }
 
@@ -2522,6 +3628,24 @@ async function runAutomatedMovementTurn(playerId, runId = automationRunId) {
         (playerMoving || encounterSequenceActive)
       ) {
         await waitFor(80);
+      }
+
+      /*
+        A reforming Reyath cannot be challenged. Bots and autoplay players
+        acknowledge that state immediately instead of repeatedly trying to
+        path into the Hollow and leaving the turn waiting for an encounter
+        that is not allowed to begin.
+      */
+      if (
+        reyathReforming &&
+        turnPhase === "moving" &&
+        !pendingTurnCompletion
+      ) {
+        boardStatus.textContent =
+          `Player ${playerId}'s automated turn recognizes that Reyath is reforming and finishes movement.`;
+        appendGameLog(boardStatus.textContent, "neutral");
+        finishActivePlayerMovement({ automated: true });
+        break;
       }
 
       if (
@@ -2914,6 +4038,14 @@ function updatePlayerSpriteAnimation(sprite, playerId, time) {
     sprite.userData.animationUntil = 0;
   }
 
+  updateIdleFrameTexture(
+    sprite,
+    time,
+    !defeated &&
+      !sprite.userData.isPathAnimating &&
+      sprite.userData.animationState === "idle"
+  );
+
   if (defeated) {
     resetSpriteVisuals(sprite, 0.2);
     sprite.material.rotation = -0.95;
@@ -2952,7 +4084,16 @@ function updatePlayerSpriteAnimation(sprite, playerId, time) {
 }
 
 function updateReyathSpriteAnimation(time) {
-  if (!reyathSprite?.material || reyathSprite.userData.isPathAnimating) return;
+  if (!reyathSprite?.material) return;
+
+  updateIdleFrameTexture(
+    reyathSprite,
+    time,
+    !reyathSprite.userData.isPathAnimating &&
+      reyathSprite.userData.animationState === "idle"
+  );
+
+  if (reyathSprite.userData.isPathAnimating) return;
 
   resetSpriteVisuals(reyathSprite, reyathState === "dormant" ? 0.78 : 1);
   const baseY = reyathSprite.userData.groundY ?? reyathSprite.position.y;
@@ -2982,13 +4123,33 @@ function updateReyathSpriteAnimation(time) {
   }
 }
 
+function updateReyathMagicCircle(time) {
+  if (!reyathMagicCircleSprite?.material || !reyathSprite) return;
+
+  reyathMagicCircleSprite.position.copy(reyathSprite.position);
+
+  const rotationDuration =
+    reyathMagicCircleSprite.userData.rotationDuration ?? 7500;
+  const elapsed = Math.max(
+    0,
+    time - (reyathMagicCircleSprite.userData.rotationStartedAt ?? 0)
+  );
+
+  // Negative rotation produces a clockwise loop when viewed on screen.
+  reyathMagicCircleSprite.material.rotation =
+    -((elapsed % rotationDuration) / rotationDuration) * Math.PI * 2;
+}
+
 function updateBoardAnimationStates(time) {
+  updateReyathMagicCircle(time);
+
   if (reducedMotionQuery.matches) return;
 
   playerSprites.forEach((sprite, playerId) => {
     updatePlayerSpriteAnimation(sprite, playerId, time);
   });
   updateReyathSpriteAnimation(time);
+  updateReyathMagicCircle(time);
 
   locationTilesById.forEach((tile) => {
     if (!tile.userData.destroyed || tile === hoveredTile) return;
@@ -3067,7 +4228,22 @@ function updateReyathHud(detail = {}) {
   }
 }
 
-function getEncounterPlayerSuccessChance() {
+function getEncounterPlayerSuccessChance({
+  mode = "combat",
+  homeTurf = false
+} = {}) {
+  if (mode === "combat" && homeTurf) {
+    const configuredChance = Number(
+      loadedGameData.rules?.reyath?.homeTurfCombat
+        ?.playerSuccessChance
+    );
+    return THREE.MathUtils.clamp(
+      Number.isFinite(configuredChance) ? configuredChance : 0.25,
+      0,
+      1
+    );
+  }
+
   const fallbackTiers = [
     { reyathHealth: 20, playerSuccessChance: 0.75 },
     { reyathHealth: 10, playerSuccessChance: 0.6 },
@@ -3123,8 +4299,14 @@ function getEncounterPlayerSuccessChance() {
   return tiers[tiers.length - 1].chance;
 }
 
-function rollEncounterDie(threshold) {
-  const successChance = getEncounterPlayerSuccessChance();
+function rollEncounterDie(
+  threshold,
+  { mode = "combat", homeTurf = false } = {}
+) {
+  const successChance = getEncounterPlayerSuccessChance({
+    mode,
+    homeTurf
+  });
   const shouldSucceed = Math.random() < successChance;
   const faces = [1, 2, 3, 4, 5, 6].filter((face) =>
     shouldSucceed ? face >= threshold : face < threshold
@@ -3178,7 +4360,8 @@ async function requestEncounterDiceRoll({
   threshold,
   card = null,
   damage = 0,
-  damageBoost = 0
+  damageBoost = 0,
+  homeTurf = false
 } = {}) {
   while (encounterFeedbackActive && !gameOver) {
     await waitFor(80);
@@ -3200,10 +4383,12 @@ async function requestEncounterDiceRoll({
     : card?.name ?? "Dodge Reyath's attack";
   encounterContext.hidden = false;
   const advantagePercent = Math.round(
-    getEncounterPlayerSuccessChance() * 100
+    getEncounterPlayerSuccessChance({ mode, homeTurf }) * 100
   );
   encounterContext.textContent = isCombat
-    ? `${targetLabel}. Successful damage: ${1 + damageBoost}${damageBoost > 0 ? ` (1 base + ${damageBoost} buff)` : ""}. Player success chance: ${advantagePercent}%.`
+    ? homeTurf
+      ? `${targetLabel}. HOME-TURF DANGER: only one challenger may attack. Player success chance: ${advantagePercent}%; Reyath retaliation chance: ${100 - advantagePercent}%. Every player crowding this tile is exposed if the attack fails.`
+      : `${targetLabel}. Successful damage: ${1 + damageBoost}${damageBoost > 0 ? ` (1 base + ${damageBoost} buff)` : ""}. Player success chance: ${advantagePercent}%.`
     : `${targetLabel}. Failed dodge damage: ${damage}. Player success chance: ${advantagePercent}%.`;
   encounterMessage.textContent = "Press Roll Dice when you are ready.";
   encounterRoll.hidden = true;
@@ -3234,7 +4419,10 @@ async function requestEncounterDiceRoll({
       encounterRollButton.textContent = "Rolling…";
       encounterMessage.textContent = `Player ${playerId} is rolling…`;
 
-      const result = rollEncounterDie(threshold);
+      const result = rollEncounterDie(threshold, {
+        mode,
+        homeTurf
+      });
       await animateEncounterDiceRoll(result);
       const succeeded = result >= threshold;
 
@@ -3357,9 +4545,68 @@ function getEncounterFailureCard(card = null) {
   return detail;
 }
 
+function isReyathOnHomeTurf() {
+  const currentTile = getLocationTileAt(
+    reyathPosition.column,
+    reyathPosition.row
+  );
+  if (!currentTile) return false;
+
+  const configuredRadius = Number(
+    loadedGameData.rules?.reyath?.homeTurfCombat?.radius
+  );
+  const radius = Math.max(
+    0,
+    Number.isFinite(configuredRadius) ? configuredRadius : 1
+  );
+  const distanceToHollow =
+    Math.abs(reyathPosition.column - reyathHollowPosition.column) +
+    Math.abs(reyathPosition.row - reyathHollowPosition.row);
+
+  return distanceToHollow <= radius;
+}
+
 async function resolveDirectReyathEncounter(detail = {}) {
   const playerIds = getLivingPlayersOnReyathTile(detail);
   if (playerIds.length === 0 || gameOver) return;
+
+  if (reyathReforming) {
+    encounterSequenceActive = true;
+    boardStatus.textContent =
+      "Reyath is reforming inside the Hollow and cannot be attacked again until its next turn.";
+    appendGameLog(boardStatus.textContent, "neutral");
+    await showEncounterFeedback({
+      kicker: "Hollow protection",
+      title: "Reyath is reforming",
+      roll: null,
+      message: boardStatus.textContent,
+      duration: 1100
+    });
+    encounterSequenceActive = false;
+
+    if (
+      isActivePlayerAutomated() &&
+      turnPhase === "moving" &&
+      !pendingTurnCompletion
+    ) {
+      boardStatus.textContent =
+        `Player ${activePlayer}'s automated turn cannot attack a reforming Reyath and finishes movement.`;
+      appendGameLog(boardStatus.textContent, "neutral");
+      finishActivePlayerMovement({ automated: true });
+    }
+    return;
+  }
+
+  const homeTurfCombat = isReyathOnHomeTurf();
+  const initiatingPlayerId = Number(detail.playerId);
+  const challengerId = homeTurfCombat
+    ? playerIds.includes(initiatingPlayerId)
+      ? initiatingPlayerId
+      : playerIds[0]
+    : null;
+  const combatPlayerIds = homeTurfCombat
+    ? [challengerId]
+    : playerIds;
 
   encounterSequenceActive = true;
   const previousPhase = turnPhase;
@@ -3375,11 +4622,13 @@ async function resolveDirectReyathEncounter(detail = {}) {
     : null;
 
   appendGameLog(
-    `${playerIds.map((id) => `Player ${id}`).join(", ")} entered direct combat with Reyath.`,
+    homeTurfCombat
+      ? `Player ${challengerId} challenges Reyath on its home turf. ${playerIds.length > 1 ? "The remaining players on the tile are exposed to retaliation but cannot combine their attacks." : "Reyath has a 75% retaliation advantage here."}`
+      : `${playerIds.map((id) => `Player ${id}`).join(", ")} entered direct combat with Reyath.`,
     "damage"
   );
 
-  for (const playerId of playerIds) {
+  for (const playerId of combatPlayerIds) {
     if (gameOver || defeatedPlayerIds.has(playerId)) continue;
 
     const combatProfile = getPlayerCombatProfile(playerId);
@@ -3391,7 +4640,8 @@ async function resolveDirectReyathEncounter(detail = {}) {
       mode: "combat",
       playerId,
       threshold: 4,
-      damageBoost
+      damageBoost,
+      homeTurf: homeTurfCombat
     });
 
     if (roll === null || gameOver) break;
@@ -3417,26 +4667,47 @@ async function resolveDirectReyathEncounter(detail = {}) {
       failureCardDetail = getEncounterFailureCard();
       failureCard = failureCardDetail.card;
     }
-    const incomingDamage = Math.max(
+    const baseIncomingDamage = Math.max(
       0,
       Number(failureCardDetail?.damage) || 0
     );
-    const cardName = failureCard?.name ?? "Reyath's encounter";
-
-    window.dispatchEvent(
-      new CustomEvent("wrath:encounter-failure", {
-        detail: {
-          playerId,
-          roll,
-          damage: incomingDamage,
-          damageType: failureCardDetail?.damageType ?? "physical",
-          card: failureCard
-        }
-      })
+    const configuredMinimumDamage = Number(
+      loadedGameData.rules?.reyath?.homeTurfCombat
+        ?.minimumRetaliationDamage
     );
+    const incomingDamage = homeTurfCombat
+      ? Math.max(
+          Number.isFinite(configuredMinimumDamage)
+            ? configuredMinimumDamage
+            : 1,
+          baseIncomingDamage
+        )
+      : baseIncomingDamage;
+    const cardName = failureCard?.name ?? "Reyath's encounter";
+    const retaliationTargets = homeTurfCombat
+      ? playerIds
+      : [playerId];
+
+    retaliationTargets.forEach((targetPlayerId) => {
+      window.dispatchEvent(
+        new CustomEvent("wrath:encounter-failure", {
+          detail: {
+            playerId: targetPlayerId,
+            roll,
+            damage: incomingDamage,
+            damageType:
+              failureCardDetail?.damageType ?? "physical",
+            card: failureCard,
+            homeTurf: homeTurfCombat
+          }
+        })
+      );
+    });
     appendGameLog(
       incomingDamage > 0
-        ? `Player ${playerId} rolled ${roll}. ${cardName} dealt ${incomingDamage} damage.`
+        ? homeTurfCombat
+          ? `Player ${playerId} rolled ${roll}. ${cardName} retaliated for ${incomingDamage} damage against ${retaliationTargets.map((id) => `Player ${id}`).join(", ")}.`
+          : `Player ${playerId} rolled ${roll}. ${cardName} dealt ${incomingDamage} damage.`
         : `Player ${playerId} rolled ${roll}. ${cardName} caused no direct damage.`,
       incomingDamage > 0 ? "damage" : "neutral"
     );
@@ -3446,7 +4717,7 @@ async function resolveDirectReyathEncounter(detail = {}) {
     window.dispatchEvent(
       new CustomEvent("wrath:encounter-success", {
         detail: {
-          playerIds,
+          playerIds: combatPlayerIds,
           damage: totalDamageToReyath
         }
       })
@@ -3578,10 +4849,20 @@ async function beginPlayerTurn(playerId) {
     })
   );
 
+  if (
+    tutorialState.active &&
+    Number(playerId) === Number(tutorialState.playerId) &&
+    tutorialState.step === "waiting"
+  ) {
+    setTutorialStep("roll");
+  }
+
   await showTurnTransition(
     `${getConfiguredPlayer(playerId)?.controlType === "bot" ? "Bot Player" : "Player"} ${playerId}'s Turn`,
     turnStart.skipTurn
       ? turnStart.message
+      : tutorialControlsPlayer(playerId)
+        ? "Follow the first-turn tutorial. Each required action unlocks the next step."
       : isPlayerAutomated(playerId)
         ? "Automated strategy will roll, resolve the card, and choose a movement path."
         : "Roll the dice, resolve the card, then use every available tile move."
@@ -3641,6 +4922,139 @@ function findNearestPlayerToReyath() {
       first.distance - second.distance ||
       first.playerId - second.playerId
     )[0] ?? null;
+}
+
+function refillReyathIntentBag() {
+  const configuredBag =
+    loadedGameData.rules?.reyath?.antiCamping?.intentBag;
+  const sourceBag = Array.isArray(configuredBag)
+    ? configuredBag
+        .map((intent) => String(intent).toLowerCase())
+        .filter((intent) => intent === "ruin" || intent === "hunt")
+    : [];
+  const balancedBag =
+    sourceBag.length > 0
+      ? sourceBag
+      : ["ruin", "ruin", "hunt", "hunt"];
+
+  reyathIntentBag = [...balancedBag];
+
+  for (let index = reyathIntentBag.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [reyathIntentBag[index], reyathIntentBag[swapIndex]] =
+      [reyathIntentBag[swapIndex], reyathIntentBag[index]];
+  }
+}
+
+function drawReyathIntent() {
+  if (reyathIntentBag.length === 0) {
+    refillReyathIntentBag();
+  }
+
+  currentReyathIntent = reyathIntentBag.shift() ?? "hunt";
+  window.dispatchEvent(
+    new CustomEvent("wrath:reyath-intent", {
+      detail: {
+        intent: currentReyathIntent,
+        remainingBag: [...reyathIntentBag],
+        round: currentRound
+      }
+    })
+  );
+  return currentReyathIntent;
+}
+
+function getReyathDemolitionTargets() {
+  const intactLocations = [...locationTilesById.values()].filter(
+    (tile) => !tile.userData.destroyed
+  );
+  const intactNonHollowLocations = intactLocations.filter(
+    (tile) => !tile.userData.isHollow
+  );
+
+  /*
+    The Hollow does not enter the target pool until every other location has
+    been demolished. This mirrors the same protection used when Demolition
+    resolves, so movement and destruction always agree about the final tile.
+  */
+  return intactNonHollowLocations.length > 0
+    ? intactNonHollowLocations
+    : intactLocations.filter((tile) => tile.userData.isHollow);
+}
+
+function findStrategicReyathObjective() {
+  const nearestPlayer = findNearestPlayerToReyath();
+
+  if (currentReyathIntent === "hunt" && nearestPlayer) {
+    return {
+      ...nearestPlayer,
+      type: "player"
+    };
+  }
+
+  const locationTargets = getReyathDemolitionTargets();
+
+  if (locationTargets.length === 0) {
+    return nearestPlayer
+      ? { ...nearestPlayer, type: "player" }
+      : null;
+  }
+
+  const activePlayers = [...playerPositions.entries()].filter(
+    ([playerId]) => !defeatedPlayerIds.has(Number(playerId))
+  );
+
+  const rankedLocations = locationTargets.map((tile) => {
+    const position = {
+      column: tile.userData.boardColumn,
+      row: tile.userData.boardRow
+    };
+    const distance =
+      Math.abs(position.column - reyathPosition.column) +
+      Math.abs(position.row - reyathPosition.row);
+    const occupants = getPlayersAtPosition(
+      position.column,
+      position.row
+    );
+    const nearestPlayerDistance = activePlayers.length > 0
+      ? Math.min(
+          ...activePlayers.map(([, playerPosition]) =>
+            Math.abs(playerPosition.column - position.column) +
+            Math.abs(playerPosition.row - position.row)
+          )
+        )
+      : 8;
+
+    /*
+      A location occupied by players is the ideal target because Reyath can
+      threaten the team and prepare a future demolition at the same time.
+      Otherwise it chooses a nearby intact tile that also keeps it close to
+      the surviving players.
+    */
+    const score =
+      occupants.length * 100 -
+      distance * 6 -
+      nearestPlayerDistance * 2;
+
+    return {
+      type: "location",
+      tile,
+      locationId: tile.userData.locationId,
+      label: tile.userData.label,
+      position,
+      distance,
+      occupants,
+      score
+    };
+  });
+
+  rankedLocations.sort((first, second) =>
+    second.score - first.score ||
+    first.distance - second.distance ||
+    first.locationId - second.locationId
+  );
+
+  return rankedLocations[0] ?? null;
 }
 
 function chooseReyathStep(targetPosition) {
@@ -3794,19 +5208,31 @@ async function moveReyathAutonomously(stepCount) {
       continue;
     }
 
-    const target = findNearestPlayerToReyath();
+    const target = findStrategicReyathObjective();
 
     if (!target) break;
 
     if (target.distance === 0) {
-      await queueReyathEncounter({
-        playerId: target.playerId,
-        reason: "reyath-reached-player",
-        column: reyathPosition.column,
-        row: reyathPosition.row
-      });
-      boardStatus.textContent =
-        `Reyath encountered Player ${target.playerId}.`;
+      const occupants = getPlayersAtPosition(
+        reyathPosition.column,
+        reyathPosition.row
+      );
+
+      if (occupants.length > 0) {
+        await queueReyathEncounter({
+          players: occupants,
+          reason: "reyath-reached-players",
+          column: reyathPosition.column,
+          row: reyathPosition.row
+        });
+        boardStatus.textContent =
+          `Reyath encountered ${occupants.map((player) => player.name).join(" and ")}.`;
+      } else if (target.type === "location") {
+        boardStatus.textContent = target.tile.userData.isHollow
+          ? "Reyath is guarding the last standing location: The Hollow."
+          : `Reyath is holding position on ${target.label}, preparing to demolish it.`;
+        appendGameLog(boardStatus.textContent, "damage");
+      }
       break;
     }
 
@@ -3814,8 +5240,11 @@ async function moveReyathAutonomously(stepCount) {
 
     if (!destination) break;
 
-    boardStatus.textContent =
-      `Reyath is pursuing Player ${target.playerId}.`;
+    boardStatus.textContent = target.type === "location"
+      ? target.occupants.length > 0
+        ? `Reyath is pursuing players on ${target.label}.`
+        : `Reyath is advancing toward ${target.label} for demolition.`
+      : `Reyath is pursuing Player ${target.playerId}.`;
     await animateReyathStep(destination);
 
     const occupants = getPlayersAtPosition(
@@ -4143,9 +5572,27 @@ async function runImmediateReyathHazard() {
 
 function drawReyathTurnCard() {
   return new Promise((resolve) => {
+    const currentTile = getLocationTileAt(
+      reyathPosition.column,
+      reyathPosition.row
+    );
+    const otherIntactLocations = [...locationTilesById.values()]
+      .filter((tile) => !tile.userData.isHollow)
+      .filter((tile) => !tile.userData.destroyed);
+    const canDemolishCurrentTile = Boolean(
+      currentTile &&
+      !currentTile.userData.destroyed &&
+      (
+        !currentTile.userData.isHollow ||
+        otherIntactLocations.length === 0
+      )
+    );
     const drawDetail = {
       handled: false,
-      complete: resolve
+      complete: resolve,
+      intent: currentReyathIntent,
+      canDemolishCurrentTile,
+      currentLocationId: currentTile?.userData.locationId ?? null
     };
 
     window.dispatchEvent(
@@ -4162,6 +5609,22 @@ function drawReyathTurnCard() {
 
 async function beginReyathTurn() {
   if (gameOver) return;
+
+  if (reyathReforming) {
+    reyathReforming = false;
+    const atHollow =
+      reyathPosition.column === reyathHollowPosition.column &&
+      reyathPosition.row === reyathHollowPosition.row;
+    setReyathState(atHollow ? "dormant" : "active");
+    if (reyathSprite?.material) {
+      reyathSprite.material.opacity = 1;
+    }
+    appendGameLog(
+      "Reyath finished reforming and can be challenged again.",
+      "neutral"
+    );
+  }
+
   turnTransitioning = true;
   turnPhase = "reyath";
   rollButton.disabled = true;
@@ -4179,6 +5642,8 @@ async function beginReyathTurn() {
     "Reyath will draw from Deck 06 and execute the revealed card."
   );
 
+  await maybeTriggerAntiCampStrongWinds();
+
   const reyathTurnStart = {
     skipTurn: false,
     message: ""
@@ -4193,12 +5658,28 @@ async function beginReyathTurn() {
     boardStatus.textContent = reyathTurnStart.message;
     diceStatus.textContent = reyathTurnStart.message;
     await waitFor(700);
+    const tutorialCompleted =
+      await waitForTutorialCompletionAcknowledgement();
+
+    if (tutorialCompleted) {
+      await resetGameAfterTutorial();
+      return;
+    }
+
     currentRound += 1;
     pendingTurnCompletion = false;
     turnTransitioning = false;
     await beginPlayerTurn(1);
     return;
   }
+
+  const intent = drawReyathIntent();
+  boardStatus.textContent = intent === "ruin"
+    ? "Reyath's intent is Ruin: it will prioritize an intact location."
+    : "Reyath's intent is Hunt: it will prioritize the surviving players.";
+  diceStatus.textContent =
+    `Reyath intent: ${intent === "ruin" ? "Ruin" : "Hunt"}.`;
+  appendGameLog(boardStatus.textContent, intent === "ruin" ? "damage" : "neutral");
 
   boardStatus.textContent = "Reyath is drawing from Deck 06.";
   await drawReyathTurnCard();
@@ -4217,11 +5698,76 @@ async function beginReyathTurn() {
   reyathMovementMode = "nearest-player";
 
   await waitFor(420);
+  const tutorialCompleted =
+    await waitForTutorialCompletionAcknowledgement();
+
+  if (tutorialCompleted) {
+    await resetGameAfterTutorial();
+    return;
+  }
 
   currentRound += 1;
   pendingTurnCompletion = false;
   turnTransitioning = false;
   await beginPlayerTurn(1);
+}
+
+function applyHollowCampingNotice(playerId) {
+  if (tutorialState.active) return 0;
+
+  const position = playerPositions.get(Number(playerId));
+  if (!position) return 0;
+
+  const rules = loadedGameData.rules?.reyath?.antiCamping ?? {};
+  const distanceToHollow =
+    Math.abs(position.column - reyathHollowPosition.column) +
+    Math.abs(position.row - reyathHollowPosition.row);
+  const nearbyLivingPlayers = [...playerPositions.entries()]
+    .filter(([candidateId]) =>
+      !defeatedPlayerIds.has(Number(candidateId))
+    )
+    .filter(([, candidatePosition]) =>
+      Math.abs(candidatePosition.column - reyathHollowPosition.column) +
+      Math.abs(candidatePosition.row - reyathHollowPosition.row) <= 1
+    );
+
+  let amount = 0;
+  let reason = "";
+
+  if (distanceToHollow === 0) {
+    amount = Math.max(0, Number(rules.hollowNoticePenalty) || 2);
+    reason = "ending a turn inside the Hollow";
+  } else if (
+    distanceToHollow === 1 &&
+    nearbyLivingPlayers.length >= 3
+  ) {
+    amount = Math.max(0, Number(rules.adjacentNoticePenalty) || 1);
+    reason = "crowding around the Hollow";
+  }
+
+  if (amount <= 0) return 0;
+
+  const noticeRequest = {
+    playerId: Number(playerId),
+    amount,
+    reason,
+    applied: false,
+    notice: null
+  };
+  window.dispatchEvent(
+    new CustomEvent("wrath:notice-change-request", {
+      detail: noticeRequest
+    })
+  );
+
+  if (noticeRequest.applied) {
+    appendGameLog(
+      `Player ${playerId} gained ${amount} notice for ${reason}.`,
+      "damage"
+    );
+  }
+
+  return noticeRequest.applied ? amount : 0;
 }
 
 async function completeActivePlayerTurn() {
@@ -4240,6 +5786,8 @@ async function completeActivePlayerTurn() {
   turnPhase = "transitioning";
   rollButton.disabled = true;
   updateTurnInterface();
+
+  applyHollowCampingNotice(activePlayer);
 
   window.dispatchEvent(
     new CustomEvent("wrath:player-turn-ended", {
@@ -4280,6 +5828,7 @@ function buildThreeBoard(
   destroyedLocationIds.clear();
   weatherRoadTile = null;
   weatherTextureStates = boardTextures.weatherStates ?? {};
+  reyathMagicCircleSprite = null;
   playerSprites.clear();
   playerPositions.clear();
   playerMovementBudgets.clear();
@@ -5464,14 +7013,26 @@ function finishDiceRoll() {
   playGameSound("card");
   turnPhase = "resolving-card";
   updateTurnInterface();
-  window.dispatchEvent(
-    new CustomEvent("wrath:dice-result", {
-      detail: {
-        result: diceResult,
-        playerId: activePlayer
-      }
-    })
-  );
+
+  const dispatchDiceResult = () => {
+    window.dispatchEvent(
+      new CustomEvent("wrath:dice-result", {
+        detail: {
+          result: diceResult,
+          playerId: activePlayer
+        }
+      })
+    );
+  };
+
+  if (tutorialControlsPlayer() && tutorialState.step === "roll") {
+    setTutorialStep("draw", {
+      pendingAction: dispatchDiceResult
+    });
+    return;
+  }
+
+  dispatchDiceResult();
 }
 
 function updateDicePhysics(time, deltaTime) {
@@ -5602,12 +7163,18 @@ function rollDice({ automated = false } = {}) {
     !diceMesh ||
     turnPhase !== "awaiting-roll" ||
     turnTransitioning ||
-    (isActivePlayerAutomated() && !automated)
+    (isActivePlayerAutomated() && !automated) ||
+    (
+      tutorialControlsPlayer() &&
+      !tutorialActionIsReady("roll")
+    )
   ) {
     return;
   }
 
-  diceResult = rollWeightedPlayerDeck();
+  const tutorialRoll =
+    tutorialActionIsReady("roll");
+  diceResult = tutorialRoll ? 1 : rollWeightedPlayerDeck();
   playGameSound("dice");
   diceTargetQuaternion.copy(getDiceTargetQuaternion(diceResult));
   diceBounceCounter = 0;
@@ -5656,9 +7223,18 @@ function rollDice({ automated = false } = {}) {
 async function initializeGame() {
   const data = await loadGameData();
   loadedGameData = data;
+  renderPreGameArchive(data);
+  const initialPlayerLimit = THREE.MathUtils.clamp(
+    Number(data.rules?.player?.maxPlayers) || 4,
+    1,
+    4
+  );
 
   renderDecks(data.decks, data.textures?.cards);
-  renderPlayers(data.players, data.textures?.ui);
+  renderPlayers(
+    data.players.slice(0, initialPlayerLimit),
+    data.textures?.ui
+  );
   initializeThreeScene(
     data.board,
     data.textures?.board,
@@ -5669,8 +7245,29 @@ async function initializeGame() {
   await initializeDiceScene(data.dice);
 }
 
+homePlayButton?.addEventListener("click", enterGameFromHome);
+homeArchiveButton?.addEventListener("click", () => {
+  setPreGamePage("archive");
+});
+homeAboutButton?.addEventListener("click", () => {
+  setPreGamePage("about");
+});
+preGameBackButtons.forEach((button) => {
+  button.addEventListener("click", () => setPreGamePage("home"));
+});
+archiveTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    setArchiveTab(tab.dataset.archiveTab);
+  });
+});
+
 rollButton.addEventListener("click", () => rollDice());
 soundToggleButton?.addEventListener("click", toggleSound);
+narrativeContinueButton?.addEventListener("click", () => {
+  narrativeLayer.hidden = true;
+  gameSetupLayer.hidden = false;
+  startGameButton.focus();
+});
 playerCountDecreaseButton.addEventListener("click", () => {
   changeSetupPlayerCount(-1);
 });
@@ -5685,6 +7282,10 @@ finishMovementButton.addEventListener(
 autoplayToggleButton?.addEventListener("click", () => {
   setAutoplayEnabled(!autoplayEnabled);
 });
+tutorialContinueButton?.addEventListener(
+  "click",
+  continueTutorialStep
+);
 restartGameButton.addEventListener("click", returnToGameSetup);
 encounterRollButton.addEventListener(
   "click",
@@ -5721,6 +7322,46 @@ window.addEventListener("wrath:automation-query", (event) => {
   event.detail.automated = Boolean(
     player?.controlType === "bot" || event.detail.autoplay
   );
+});
+
+window.addEventListener("wrath:tutorial-card-query", (event) => {
+  if (
+    !event.detail ||
+    !tutorialControlsPlayer(event.detail.playerId)
+  ) {
+    return;
+  }
+  event.detail.deckNumber = 1;
+  event.detail.cardId = "pizza";
+});
+
+window.addEventListener("wrath:card-choice-required", (event) => {
+  if (tutorialControlsPlayer(event.detail?.playerId)) {
+    setTutorialStep("card");
+  }
+});
+
+window.addEventListener("wrath:card-used", (event) => {
+  if (tutorialControlsPlayer(event.detail?.playerId)) {
+    setTutorialStep("move");
+  }
+});
+
+window.addEventListener("wrath:card-stored", (event) => {
+  if (tutorialControlsPlayer(event.detail?.playerId)) {
+    setTutorialStep("move");
+  }
+});
+
+window.addEventListener("wrath:player-step-complete", (event) => {
+  if (
+    tutorialControlsPlayer(event.detail?.playerId) &&
+    tutorialState.step === "move" &&
+    !event.detail?.finishedEarly
+  ) {
+    tutorialState.firstMoveCompleted = true;
+    setTutorialStep("finish");
+  }
 });
 
 window.addEventListener("wrath:reyath-movement", (event) => {
@@ -5818,6 +7459,47 @@ window.addEventListener("wrath:reyath-target-query", (event) => {
 window.addEventListener("wrath:reyath-teleport-request", (event) => {
   if (!event.detail) return;
 
+  if (event.detail.destination === "demolition-target") {
+    const objective = findStrategicReyathObjective();
+
+    if (!objective?.position) {
+      event.detail.message =
+        "Reyath found no intact location to teleport toward.";
+      return;
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("wrath:reyath-position", {
+        detail: {
+          column: objective.position.column,
+          row: objective.position.row
+        }
+      })
+    );
+
+    event.detail.resolved = true;
+    event.detail.message = objective.locationId
+      ? `Reyath teleported to Location ${objective.locationId} to prepare a demolition.`
+      : "Reyath teleported toward an intact location.";
+
+    getPlayersAtPosition(
+      objective.position.column,
+      objective.position.row
+    ).forEach((occupant) => {
+      window.dispatchEvent(
+        new CustomEvent("wrath:reyath-encounter", {
+          detail: {
+            playerId: occupant.id,
+            column: objective.position.column,
+            row: objective.position.row,
+            reason: "monster-teleport"
+          }
+        })
+      );
+    });
+    return;
+  }
+
   const requestedPlayerId = Number(event.detail.targetPlayerId);
   const requestedPosition = playerPositions.get(requestedPlayerId);
   const target = requestedPosition
@@ -5897,7 +7579,13 @@ window.addEventListener("wrath:reyath-position", (event) => {
     column === reyathHollowPosition.column &&
     row === reyathHollowPosition.row;
 
-  setReyathState(atHollow ? "dormant" : "active");
+  setReyathState(
+    reyathReforming
+      ? "reforming"
+      : atHollow
+        ? "dormant"
+        : "active"
+  );
 });
 
 window.addEventListener("wrath:noise-triggered", (event) => {
@@ -6082,10 +7770,27 @@ inventoryResizer.addEventListener(
 window.addEventListener("resize", () => {
   setInventoryPanelHeight(inventoryPanelHeight, false);
 });
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (
+      event.key !== "Escape" ||
+      (archivePage?.hidden && aboutPage?.hidden)
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    setPreGamePage("home");
+  },
+  { capture: true }
+);
 window.addEventListener("keydown", handleGameKeyboard, {capture: true});
 const boardResizeObserver = new ResizeObserver(resizeThreeBoard);
 boardResizeObserver.observe(boardCanvas);
 
 initializeInventoryResizer();
 initializeGame();
+setPreGamePage("home");
 
