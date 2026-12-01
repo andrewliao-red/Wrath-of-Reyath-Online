@@ -1,11 +1,30 @@
 :root {
-  --background: #000000;
-  --surface: #101010;
-  --surface-light: #1b1b1b;
-  --text: #ffffff;
-  --muted: #a3a3a3;
-  --line: #ffffff;
-  --soft-line: #4d4d4d;
+  /* Structural palette: dark amber, gray-brown, parchment and gold. */
+  --background: #0d0a08;
+  --surface: #18130f;
+  --surface-light: #272019;
+  --panel: #211912;
+  --panel-raised: #2d241c;
+  --text: #f5efe2;
+  --muted: #a99f91;
+  --line: #d7b36a;
+  --soft-line: #5b4b3a;
+  --gold: #d7b36a;
+  --gold-bright: #edcf88;
+  --amber-dark: #3a2818;
+  --brown-gray: #6d665b;
+
+  /* Fixed semantic gameplay palette. */
+  --player: #38e8e0;
+  --reyath: #8757d9;
+  --tutorial: #e6b84a;
+  --health: #d93645;
+  --health-depleted: #5a242a;
+  --armor: #a8b2c1;
+  --armor-depleted: #3b4148;
+  --healing: #4dbb78;
+  --weather: #4a91c8;
+  --demolished: #a52835;
   --gap: clamp(6px, 0.8vw, 12px);
   --page-padding: clamp(8px, 1.2vw, 18px);
   --location-tile-ratio: 5 / 3.25;
@@ -21,12 +40,8 @@
     1 = original size, 1.25 = 25% larger, 0.8 = 20% smaller.
     Save style.css and refresh the game after changing either value.
   */
-  --reyath-width: 1;
-  --reyath-height: 1;
-
   --reyath-width: 1.0;
   --reyath-height: 0.85;
-
 
   /* Replace none with url("pictures-textures-assets/ui/homepage.jpg"). */
   --homepage-background-image: none;
@@ -71,8 +86,9 @@ output,
 }
 
 button:focus-visible,
-.inventory-card:focus-visible {
-  outline: 2px solid var(--text);
+.inventory-card:focus-visible,
+.archive-card-entry:focus-visible {
+  outline: 2px solid var(--player);
   outline-offset: 2px;
 }
 
@@ -225,19 +241,19 @@ h2 {
   height: 8px;
   overflow: hidden;
   border: 1px solid var(--soft-line);
-  background: #050505;
+  background: var(--surface);
 }
 
 #reyath-health-fill {
   display: block;
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--reyath);
   transition: width 320ms ease, background-color 200ms ease;
 }
 
 .reyath-hud.is-damaged #reyath-health-fill {
-  background: #ff3b3b;
+  background: var(--health);
 }
 
 .board-controls {
@@ -365,19 +381,19 @@ h2 {
 .board-event-log li {
   padding: 4px 6px;
   border-left: 2px solid var(--soft-line);
-  background: rgb(0 0 0 / 78%);
-  color: #c8c8c8;
+  background: rgb(13 10 8 / 88%);
+  color: var(--muted);
   font-size: clamp(0.46rem, 0.58vw, 0.62rem);
   line-height: 1.25;
 }
 
 .board-event-log li[data-tone="damage"] {
-  border-left-color: #ff4b4b;
+  border-left-color: var(--health);
 }
 
 .board-event-log li[data-tone="success"] {
-  border-left-color: #fff;
-  color: #fff;
+  border-left-color: var(--healing);
+  color: var(--text);
 }
 
 .sr-only {
@@ -493,9 +509,9 @@ h2 {
 }
 
 .autoplay-toggle[aria-pressed="true"] {
-  border-color: #e30022;
-  background: #e30022;
-  color: #fff;
+  border-color: var(--player);
+  background: var(--player);
+  color: var(--background);
 }
 
 .autoplay-toggle:hover:not(:disabled),
@@ -547,11 +563,11 @@ h2 {
 
 .inventory-card:hover,
 .inventory-card.is-active {
-  border-color: var(--line);
+  border-color: var(--player);
 }
 
 .inventory-card.is-active {
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--player);
 }
 
 .inventory-card.is-defeated {
@@ -560,11 +576,11 @@ h2 {
 }
 
 .inventory-card.is-damaged {
-  animation: inventory-damage 460ms ease;
+  animation: inventory-damage 680ms ease-out;
 }
 
 .inventory-card.is-healed {
-  animation: inventory-heal 460ms ease;
+  animation: inventory-heal 900ms ease-out;
 }
 
 .inventory-card.is-armored {
@@ -580,23 +596,51 @@ h2 {
 }
 
 @keyframes inventory-damage {
-  0%, 100% { background: var(--surface); }
-  45% { background: #591010; }
+  0% {
+    border-color: var(--health);
+    background: var(--health);
+    box-shadow: inset 0 0 0 999px rgb(217 54 69 / 30%);
+  }
+  32% {
+    border-color: var(--health);
+    background: color-mix(in srgb, var(--health) 72%, var(--surface));
+  }
+  100% {
+    border-color: var(--soft-line);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 999px transparent;
+  }
 }
 
 @keyframes inventory-heal {
-  0%, 100% { background: var(--surface); }
-  45% { background: #2f2f2f; }
+  0% {
+    border-color: var(--healing);
+    box-shadow:
+      inset 0 0 0 2px var(--healing),
+      0 0 0 0 rgb(77 187 120 / 88%);
+  }
+  55% {
+    border-color: var(--healing);
+    box-shadow:
+      inset 0 0 0 1px var(--healing),
+      0 0 0 14px rgb(77 187 120 / 26%);
+  }
+  100% {
+    border-color: var(--soft-line);
+    box-shadow:
+      inset 0 0 0 0 transparent,
+      0 0 0 24px transparent;
+  }
 }
 
 @keyframes inventory-armor {
   0%, 100% { box-shadow: none; }
-  45% { box-shadow: inset 0 0 0 3px #55a7ff; }
+  45% { box-shadow: inset 0 0 0 3px var(--armor); }
 }
 
 @keyframes inventory-notice {
   0%, 100% { border-color: var(--soft-line); }
-  45% { border-color: #ffe45e; }
+  45% { border-color: var(--tutorial); }
 }
 
 @keyframes inventory-perk {
@@ -776,7 +820,7 @@ h2 {
 }
 
 .health-point {
-  background: #4a101b;
+  background: var(--health-depleted);
   clip-path: polygon(
     50% 93%,
     8% 52%,
@@ -792,11 +836,11 @@ h2 {
 }
 
 .health-point.is-filled {
-  background: #e30022;
+  background: var(--health);
 }
 
 .armor-point {
-  background: #2f3338;
+  background: var(--armor-depleted);
   clip-path: polygon(
     15% 6%,
     35% 13%,
@@ -812,7 +856,7 @@ h2 {
 }
 
 .armor-point.is-filled {
-  background: #90969e;
+  background: var(--armor);
 }
 
 .inventory-lower {
@@ -933,8 +977,8 @@ h2 {
   overflow: auto;
   border: 2px solid var(--line);
   background:
-    linear-gradient(135deg, rgb(227 0 34 / 10%), transparent 42%),
-    #080808;
+    linear-gradient(135deg, rgb(135 87 217 / 12%), transparent 42%),
+    var(--surface);
   color: var(--text);
 }
 
@@ -947,7 +991,7 @@ h2 {
 .narrative-kicker,
 .narrative-number,
 .tutorial-progress {
-  color: #ff6b81;
+  color: var(--reyath);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -997,8 +1041,8 @@ h2 {
 
 .narrative-outcomes p {
   padding: 12px 14px;
-  border-left: 3px solid #e30022;
-  background: rgb(227 0 34 / 8%);
+  border-left: 3px solid var(--health);
+  background: rgb(217 54 69 / 8%);
 }
 
 .narrative-continue-button,
@@ -1019,8 +1063,8 @@ h2 {
 .narrative-continue-button:focus-visible,
 .tutorial-continue-button:hover,
 .tutorial-continue-button:focus-visible {
-  background: #e30022;
-  color: #fff;
+  background: var(--player);
+  color: var(--background);
 }
 
 .game-setup-dialog {
@@ -1031,7 +1075,7 @@ h2 {
   padding: clamp(16px, 3vw, 32px);
   overflow: auto;
   border: 2px solid var(--line);
-  background: #080808;
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -1126,14 +1170,14 @@ h2 {
 }
 
 .controller-type-toggle[data-controller="bot"] {
-  border-color: #6f6f6f;
-  background: #292929;
-  color: #d8d8d8;
+  border-color: var(--brown-gray);
+  background: var(--surface-light);
+  color: var(--muted);
 }
 
 .controller-type-toggle[data-controller="human"] {
-  border-color: #e30022;
-  color: #ff8395;
+  border-color: var(--player);
+  color: var(--player);
 }
 
 .character-selection-portrait {
@@ -1164,7 +1208,7 @@ h2 {
 
 .game-setup-error {
   min-height: 1.2em;
-  color: #ff8d8d;
+  color: var(--health);
   text-align: center;
 }
 
@@ -1226,20 +1270,20 @@ h2 {
   align-content: center;
   gap: clamp(16px, 2vw, 26px);
   padding: clamp(30px, 5vw, 64px);
-  border: 3px solid #d3a84b;
+  border: 3px solid var(--tutorial);
   background:
-    linear-gradient(145deg, rgb(105 66 25 / 30%), transparent 42%),
-    linear-gradient(315deg, rgb(227 0 34 / 16%), transparent 48%),
-    rgb(7 7 7 / 98%);
+    linear-gradient(145deg, rgb(105 66 25 / 34%), transparent 42%),
+    linear-gradient(315deg, rgb(230 184 74 / 12%), transparent 48%),
+    rgb(24 19 15 / 98%);
   box-shadow:
     0 0 0 8px rgb(0 0 0 / 75%),
-    0 0 0 10px rgb(211 168 75 / 36%),
+    0 0 0 10px rgb(230 184 74 / 36%),
     0 30px 100px rgb(0 0 0 / 92%);
   color: #fff;
 }
 
 .tutorial-panel h2 {
-  color: #f1d58b;
+  color: var(--gold-bright);
   font-size: clamp(2.25rem, 5vw, 4.4rem);
   letter-spacing: 0.035em;
   line-height: 1.02;
@@ -1255,9 +1299,9 @@ h2 {
 
 .tutorial-hint {
   padding: clamp(14px, 2vw, 20px);
-  border: 1px solid rgb(211 168 75 / 55%);
-  border-left: 5px solid #d3a84b;
-  background: rgb(211 168 75 / 9%);
+  border: 1px solid rgb(230 184 74 / 55%);
+  border-left: 5px solid var(--tutorial);
+  background: rgb(230 184 74 / 9%);
   font-weight: 700;
 }
 
@@ -1271,8 +1315,8 @@ h2 {
   min-height: 60px;
   justify-self: start;
   padding: 14px 24px;
-  border: 2px solid #f1d58b;
-  background: #d3a84b;
+  border: 2px solid var(--gold-bright);
+  background: var(--tutorial);
   color: #090704;
   cursor: pointer;
   font-size: clamp(0.86rem, 1.2vw, 1rem);
@@ -1284,7 +1328,7 @@ h2 {
 .tutorial-target {
   position: relative;
   z-index: 25;
-  outline: 4px solid #ffe63d !important;
+  outline: 4px solid var(--tutorial) !important;
   outline-offset: 5px;
   animation: tutorial-guidance-pulse 1.15s ease-out infinite;
 }
@@ -1293,16 +1337,16 @@ h2 {
   0% {
     outline-offset: 3px;
     box-shadow:
-      0 0 0 0 rgb(255 230 61 / 76%),
-      0 0 18px rgb(255 230 61 / 82%);
+      0 0 0 0 rgb(230 184 74 / 76%),
+      0 0 18px rgb(230 184 74 / 82%);
     filter: brightness(1.08);
   }
 
   65% {
     outline-offset: 10px;
     box-shadow:
-      0 0 0 18px rgb(255 230 61 / 8%),
-      0 0 46px rgb(255 230 61 / 95%);
+      0 0 0 18px rgb(230 184 74 / 8%),
+      0 0 46px rgb(230 184 74 / 95%);
     filter: brightness(1.28);
   }
 
@@ -1310,7 +1354,7 @@ h2 {
     outline-offset: 14px;
     box-shadow:
       0 0 0 28px transparent,
-      0 0 18px rgb(255 230 61 / 55%);
+      0 0 18px rgb(230 184 74 / 55%);
     filter: brightness(1.08);
   }
 }
@@ -1319,8 +1363,8 @@ h2 {
   .tutorial-target {
     animation: none;
     box-shadow:
-      0 0 0 9px rgb(255 230 61 / 24%),
-      0 0 32px rgb(255 230 61 / 78%) !important;
+      0 0 0 9px rgb(230 184 74 / 24%),
+      0 0 32px rgb(230 184 74 / 78%) !important;
   }
 }
 
@@ -1463,14 +1507,14 @@ h2 {
   justify-items: center;
   gap: 12px;
   padding: clamp(22px, 4vw, 42px);
-  border: 2px solid var(--line);
-  background: #070707;
+  border: 2px solid var(--reyath);
+  background: var(--surface);
   text-align: center;
 }
 
 .encounter-kicker,
 .game-over-kicker {
-  color: var(--muted);
+  color: var(--reyath);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1500,8 +1544,8 @@ h2 {
   aspect-ratio: 1;
   place-items: center;
   overflow: hidden;
-  border: 2px solid var(--line);
-  background: #101010;
+  border: 2px solid var(--reyath);
+  background: var(--surface-light);
 }
 
 .encounter-dice {
@@ -1550,8 +1594,8 @@ h2 {
 
 .encounter-roll-button:hover,
 .encounter-roll-button:focus-visible {
-  background: #ffc93d;
-  color: #070707;
+  background: var(--player);
+  color: var(--background);
 }
 
 .encounter-roll-button:disabled {
@@ -1592,8 +1636,8 @@ h2 {
   gap: 12px;
   padding: clamp(16px, 2.5vw, 28px);
   overflow: auto;
-  border: 1px solid #fff;
-  background: #090909;
+  border: 1px solid var(--line);
+  background: var(--surface);
   box-shadow: 0 28px 90px rgb(0 0 0 / 72%);
   color: #fff;
   text-align: center;
@@ -1654,7 +1698,7 @@ h2 {
   display: grid;
   overflow: hidden;
   place-items: center;
-  border: 1px solid #fff;
+  border: 1px solid var(--line);
   backface-visibility: hidden;
   background: #111;
   box-shadow: 0 16px 38px rgb(0 0 0 / 58%);
@@ -1704,9 +1748,9 @@ h2 {
 .card-action-button {
   min-height: 42px;
   padding: 9px 12px;
-  border: 1px solid #fff;
-  background: #090909;
-  color: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
   cursor: pointer;
   font: inherit;
   font-size: clamp(0.65rem, 1.2vw, 0.8rem);
@@ -1718,8 +1762,9 @@ h2 {
 .card-action-button--primary,
 .card-action-button:hover:not(:disabled),
 .card-action-button:focus-visible {
-  background: #fff;
-  color: #000;
+  border-color: var(--player);
+  background: var(--player);
+  color: var(--background);
 }
 
 .card-action-button:disabled {
@@ -1825,7 +1870,28 @@ h2 {
 .inventory-card.is-active .stat-row,
 .inventory-card.is-active .inventory-card-slot,
 .inventory-card.is-active .perk-slot {
-  border-color: var(--line);
+  border-color: var(--player);
+}
+
+/* Deck identity remains subordinate to the official card textures. */
+.deck-card[data-deck="deck03"] {
+  border-color: var(--weather);
+}
+
+.deck-card[data-deck="deck06"] {
+  border-color: var(--reyath);
+}
+
+.archive-weather-grid .archive-tile-entry {
+  border-color: color-mix(in srgb, var(--weather) 65%, var(--soft-line));
+}
+
+.archive-deck[data-deck-id="deck03"] {
+  border-color: var(--weather);
+}
+
+.archive-deck[data-deck-id="deck06"] {
+  border-color: var(--reyath);
 }
 
 /* =====================================================
@@ -2367,9 +2433,11 @@ body.is-resizing-panels * {
 }
 
 .archive-card-entry {
+  position: relative;
   display: grid;
   gap: 8px;
   min-width: 0;
+  outline: none;
 }
 
 .archive-card-image-stage {
@@ -2396,6 +2464,74 @@ body.is-resizing-panels * {
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.archive-card-tooltip {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  display: grid;
+  width: min(330px, 82vw);
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1px solid var(--archive-card-accent, var(--gold));
+  border-left-width: 4px;
+  background:
+    linear-gradient(135deg, rgb(45 36 28 / 98%), rgb(13 10 8 / 98%));
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px) scale(0.98);
+  transform-origin: bottom center;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 72%));
+}
+
+.archive-card-entry:hover .archive-card-tooltip,
+.archive-card-entry:focus-visible .archive-card-tooltip,
+.archive-card-entry:focus-within .archive-card-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.archive-card-tooltip small {
+  color: var(--archive-card-accent, var(--gold-bright));
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.archive-card-tooltip b {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.archive-card-tooltip ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  color: #ded4c3;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.archive-card-tooltip li::marker {
+  color: var(--archive-card-accent, var(--gold));
+}
+
+.archive-card-tooltip em {
+  padding-top: 7px;
+  border-top: 1px solid rgb(215 179 106 / 28%);
+  color: var(--muted);
+  font-size: 0.67rem;
 }
 
 .archive-location-grid {

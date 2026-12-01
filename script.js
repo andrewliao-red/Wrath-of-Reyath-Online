@@ -118,6 +118,7 @@ const fallbackCardTexture = {
 };
 
 const DEFAULT_IDLE_FRAME_DURATION = 250;
+const PROJECTED_LIGHTBOX_HOLD_DURATION = 3000;
 
 const idleAnimationLibrary = {
   "baronscorch.png": {
@@ -373,7 +374,95 @@ function renderArchiveCharacters(data) {
   });
 }
 
-function renderArchiveDeckCards(deck) {
+function getArchiveCardEffects(data, deck, cardData) {
+  return data?.rules?.priority2?.cardEffects?.[deck.id]?.[cardData.id]
+    ?? cardData.effects
+    ?? [];
+}
+
+function describeArchiveCardEffect(effect = {}) {
+  const amount = Number(effect.amount) || 0;
+  const turns = Number(effect.durationTurns) || 0;
+  const turnLabel = (turns || 1) === 1 ? "turn" : "turns";
+  const moveLabel = Math.abs(amount) === 1 ? "tile move" : "tile moves";
+
+  switch (effect.type) {
+    case "health":
+      return amount >= 0
+        ? `Restore ${amount} health (up to the player's maximum).`
+        : `Lose ${Math.abs(amount)} health.`;
+    case "armor":
+      return amount >= 0
+        ? `Gain ${amount} armor point${amount === 1 ? "" : "s"}.`
+        : `Lose ${Math.abs(amount)} armor point${Math.abs(amount) === 1 ? "" : "s"}.`;
+    case "set-armor":
+      return `Set the affected player's armor to ${amount}.`;
+    case "player-movement":
+      return `Grant the player ${amount} immediate ${moveLabel}.`;
+    case "movement":
+      return effect.target === "reyath"
+        ? `Grant Reyath ${amount} immediate ${moveLabel}.`
+        : `Grant the player ${amount} immediate ${moveLabel}.`;
+    case "reyath-movement":
+      return `Grant Reyath ${amount} immediate ${moveLabel}.`;
+    case "movement-multiplier":
+      return `${amount}× movement for ${turns || 1} ${turnLabel}${effect.starts === "next" ? ", starting next turn" : ""}.`;
+    case "bonus-roll-movement":
+      return `Roll ${effect.successRolls?.join(" or ") ?? "the required result"} to gain ${amount} extra ${moveLabel}.`;
+    case "hearing-damage":
+      return `Deal ${amount} hearing damage unless the defensive roll succeeds.`;
+    case "notice":
+      return `${amount >= 0 ? "Gain" : "Lose"} ${Math.abs(amount)} Reyath notice point${Math.abs(amount) === 1 ? "" : "s"}.`;
+    case "status":
+      if (effect.status === "damage-boost") {
+        return `Gain a +${amount} one-use damage buff for up to ${turns} ${turnLabel}.`;
+      }
+      return `Apply ${formatArchiveName(effect.status ?? "status")} for ${turns || 1} ${turnLabel}.`;
+    case "inventory-slots":
+      return `Increase inventory capacity by ${amount} card slot${amount === 1 ? "" : "s"}.`;
+    case "perk":
+      return `Unlock perk: ${formatArchiveName(effect.perk ?? "unknown perk")}.`;
+    case "reyath-stun":
+      return `Reyath loses its next ${turns || 1} turn${turns === 1 ? "" : "s"}.`;
+    case "set-weather":
+      return `Change the active weather to ${formatArchiveName(effect.weather ?? "normal")}.`;
+    case "strong-winds":
+      return "Move every player to the opposite side of the road.";
+    case "skip-turns":
+      return `The player cannot move for the next ${amount} turn${amount === 1 ? "" : "s"}.`;
+    case "block-draw":
+      return `Discard the next draw from ${effect.decks?.map(formatArchiveName).join(" or ") ?? "the listed deck"}.`;
+    case "draw-card":
+      return `Immediately draw a card from ${formatArchiveName(effect.deck ?? "another deck")}.`;
+    case "monster-teleport":
+      return `Teleport Reyath to the ${formatArchiveName(effect.destination ?? "target location")}.`;
+    case "reyath-movement-mode":
+      return `Set Reyath movement behavior to ${formatArchiveName(effect.mode ?? "hunt")}.`;
+    case "reyath-attack": {
+      const dodge = effect.dodgeThreshold
+        ? ` Players roll ${effect.dodgeThreshold} or higher to dodge.`
+        : "";
+      return `Attack the ${formatArchiveName(effect.pattern ?? "target area")} for ${Number(effect.damage) || 0} damage.${dodge}`;
+    }
+    case "destroy-reyath-location":
+      return "Attempt to demolish Reyath's current location tile; a protected Hollow is saved for last.";
+    default:
+      return `${formatArchiveName(effect.type ?? "card effect")} is resolved by the game.`;
+  }
+}
+
+function getArchiveDeckAccent(deckNumber) {
+  return ({
+    1: "var(--healing)",
+    2: "var(--armor)",
+    3: "var(--weather)",
+    4: "var(--health)",
+    5: "var(--tutorial)",
+    6: "var(--reyath)"
+  })[Number(deckNumber)] ?? "var(--gold)";
+}
+
+function renderArchiveDeckCards(deck, data) {
   if (!archiveCardBrowser) return;
 
   archiveDecks?.querySelectorAll(".archive-deck").forEach((button) => {
@@ -398,6 +487,11 @@ function renderArchiveDeckCards(deck) {
   (deck.cards ?? []).forEach((cardData) => {
     const entry = document.createElement("article");
     entry.className = "archive-card-entry";
+    entry.tabIndex = 0;
+    entry.style.setProperty(
+      "--archive-card-accent",
+      getArchiveDeckAccent(deck.number)
+    );
     const imageStage = document.createElement("div");
     imageStage.className = "archive-card-image-stage";
     const image = createArchiveImage(
@@ -407,8 +501,40 @@ function renderArchiveDeckCards(deck) {
     image.style.transform = `rotate(${Number(deck.faceRotation) || 0}deg)`;
     const name = document.createElement("strong");
     name.textContent = cardData.name;
+
+    const tooltip = document.createElement("aside");
+    const tooltipId = `archive-${deck.id}-${cardData.id}-tooltip`;
+    tooltip.id = tooltipId;
+    tooltip.className = "archive-card-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    entry.setAttribute("aria-describedby", tooltipId);
+
+    const tooltipKicker = document.createElement("small");
+    tooltipKicker.textContent = `Deck ${deck.code} · ${deck.name}`;
+    const tooltipTitle = document.createElement("b");
+    tooltipTitle.textContent = cardData.name;
+    const effectList = document.createElement("ul");
+    const effects = getArchiveCardEffects(data, deck, cardData);
+    effects.forEach((effect) => {
+      const item = document.createElement("li");
+      item.textContent = describeArchiveCardEffect(effect);
+      effectList.append(item);
+    });
+
+    if (effects.length === 0) {
+      const item = document.createElement("li");
+      item.textContent = "No immediate gameplay effect is configured.";
+      effectList.append(item);
+    }
+
+    const resolution = document.createElement("em");
+    resolution.textContent =
+      Number(deck.number) === 4 || deck.resolution === "automatic" || deck.storable === false
+        ? "Resolves automatically · cannot be stored"
+        : "May be used immediately or stored";
+    tooltip.append(tooltipKicker, tooltipTitle, effectList, resolution);
     imageStage.append(image);
-    entry.append(imageStage, name);
+    entry.append(imageStage, name, tooltip);
     grid.append(entry);
   });
 
@@ -442,7 +568,7 @@ function renderArchiveDecks(data) {
     category.textContent = deck.name;
     copy.append(name, category);
     button.append(image, copy);
-    button.addEventListener("click", () => renderArchiveDeckCards(deck));
+    button.addEventListener("click", () => renderArchiveDeckCards(deck, data));
     archiveDecks.append(button);
   });
 }
@@ -2008,7 +2134,7 @@ function getPlayersAtPosition(column, row) {
   return occupants;
 }
 
-function markLocationDestroyed(tile, tintValue = "#ff3030") {
+function markLocationDestroyed(tile, tintValue = "#A52835") {
   if (!tile || tile.userData.destroyed) return false;
 
   const material = tile.material.clone();
@@ -2030,7 +2156,7 @@ function resolveDemolitionRequest(detail = {}) {
   const rules = {
     saveRolls: [1, 2, 3],
     destroyRolls: [4, 5, 6],
-    destroyedTint: "#ff3030",
+    destroyedTint: "#A52835",
     hollowIsIndestructible: false,
     hollowProtectedUntilLast: true,
     ...detail.rules
@@ -4324,7 +4450,7 @@ async function showEncounterFeedback({
   title = "Attack resolved",
   roll = null,
   message = "",
-  duration = 1250
+  duration = PROJECTED_LIGHTBOX_HOLD_DURATION
 } = {}) {
   while (encounterFeedbackActive && !gameOver) {
     await waitFor(80);
@@ -4347,7 +4473,7 @@ async function showEncounterFeedback({
     encounterLayer.classList.add("is-visible");
   });
 
-  await waitFor(duration);
+  await waitFor(Math.max(PROJECTED_LIGHTBOX_HOLD_DURATION, duration));
   encounterLayer.classList.remove("is-visible", "is-interactive");
   await waitFor(190);
   encounterLayer.hidden = true;
@@ -4436,7 +4562,7 @@ async function requestEncounterDiceRoll({
           : `Player ${playerId} rolled ${result} and failed to dodge.`;
       playGameSound(succeeded ? "heal" : "damage");
 
-      await waitFor(reducedMotionQuery.matches ? 1 : 950);
+      await waitFor(PROJECTED_LIGHTBOX_HOLD_DURATION);
       encounterLayer.classList.remove("is-visible", "is-interactive");
       await waitFor(reducedMotionQuery.matches ? 1 : 190);
       encounterLayer.hidden = true;
@@ -4765,7 +4891,7 @@ function getNextParticipatingPlayer(afterPlayerId) {
 async function showTurnTransition(
   title,
   message,
-  duration = 1050
+  duration = PROJECTED_LIGHTBOX_HOLD_DURATION
 ) {
   playGameSound("turn");
   turnTransitionKicker.textContent = `Round ${currentRound}`;
@@ -4777,7 +4903,7 @@ async function showTurnTransition(
     turnTransitionLayer.classList.add("is-visible");
   });
 
-  await waitFor(duration);
+  await waitFor(Math.max(PROJECTED_LIGHTBOX_HOLD_DURATION, duration));
   turnTransitionLayer.classList.remove("is-visible");
   await waitFor(220);
   turnTransitionLayer.hidden = true;
@@ -7644,7 +7770,7 @@ window.addEventListener("wrath:player-stat-change", (event) => {
     });
     window.setTimeout(() => {
       inventory?.classList.remove("is-damaged", "is-healed");
-    }, 520);
+    }, damaged ? 720 : 960);
     appendGameLog(
       `Player ${detail.playerId} ${damaged ? "lost" : "gained"} ${Math.abs(detail.healthDelta)} health.`,
       damaged ? "damage" : "success"

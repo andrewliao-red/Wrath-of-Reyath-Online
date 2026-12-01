@@ -25,6 +25,9 @@ const DEFAULT_MAX_ARMOR = 5;
 const DEFAULT_CARD_SLOTS = 2;
 const DEFAULT_MAX_CARD_SLOTS = 4;
 const CARD_REVEAL_DELAY = 760;
+const PROJECTED_LIGHTBOX_HOLD_DURATION = 3000;
+const CARD_EFFECT_DELAY_AFTER_CLOSE = 500;
+const CARD_LAYER_FADE_DURATION = 260;
 
 let gameData = null;
 let activePlayerId = 1;
@@ -1026,16 +1029,20 @@ function openCardDraw() {
         : `${card.name} resolves automatically and cannot be stored.`;
       cardActions.hidden = true;
 
-      const resolution = applyCardEffects(deck, card);
-      cardResolution.textContent = resolution;
+      cardResolution.textContent =
+        "Its effects will resolve 0.5 seconds after this card closes.";
 
       window.setTimeout(() => {
-        closeCardDraw(
-          isReyathTurn
-            ? `Reyath resolved ${card.name}. ${resolution}`
-            : `${player.name} resolved ${card.name}. ${resolution}`
-        );
-      }, 1500);
+        closeCardDraw("", {
+          effectDelay: CARD_EFFECT_DELAY_AFTER_CLOSE,
+          afterClose: () => {
+            const resolution = applyCardEffects(deck, card);
+            return isReyathTurn
+              ? `Reyath resolved ${card.name}. ${resolution}`
+              : `${player.name} resolved ${card.name}. ${resolution}`;
+          }
+        });
+      }, PROJECTED_LIGHTBOX_HOLD_DURATION);
 
       return;
     }
@@ -1066,7 +1073,10 @@ function openCardDraw() {
   }, CARD_REVEAL_DELAY);
 }
 
-function closeCardDraw(message = "") {
+function closeCardDraw(
+  message = "",
+  { afterClose = null, effectDelay = 0 } = {}
+) {
   cardLayer.classList.remove("is-open");
   const completedDraw = pendingDraw;
   pendingDraw = null;
@@ -1076,38 +1086,62 @@ function closeCardDraw(message = "") {
     drawnCard.classList.remove("is-revealed");
     cardActions.hidden = true;
     rollButton.disabled = true;
-    diceStatus.textContent = message || "Ready to roll.";
+    diceStatus.textContent = afterClose
+      ? "Resolving card effects…"
+      : message || "Ready to roll.";
     previousFocus?.focus?.();
 
-    if (
-      completedDraw?.source !== "reyath-turn" &&
-      forcedDrawQueue.length > 0
-    ) {
-      const nextDeckId = forcedDrawQueue.shift();
-      if (openForcedDraw(nextDeckId, completedDraw?.playerId)) {
-        return;
+    const finishClose = (resolvedMessage = message) => {
+      diceStatus.textContent = resolvedMessage || "Ready to roll.";
+
+      if (
+        completedDraw?.source !== "reyath-turn" &&
+        forcedDrawQueue.length > 0
+      ) {
+        const nextDeckId = forcedDrawQueue.shift();
+        if (openForcedDraw(nextDeckId, completedDraw?.playerId)) {
+          return;
+        }
       }
+
+      window.dispatchEvent(
+        new CustomEvent("wrath:card-draw-closed", {
+          detail: {
+            deck: completedDraw?.deck,
+            card: completedDraw?.card,
+            playerId: completedDraw?.playerId,
+            source: completedDraw?.source ?? "player-turn",
+            message: resolvedMessage
+          }
+        })
+      );
+
+      completedDraw?.completion?.({
+        resolved: true,
+        deck: completedDraw.deck,
+        card: completedDraw.card,
+        message: resolvedMessage
+      });
+    };
+
+    if (!afterClose) {
+      finishClose(message);
+      return;
     }
 
-    window.dispatchEvent(
-      new CustomEvent("wrath:card-draw-closed", {
-        detail: {
-          deck: completedDraw?.deck,
-          card: completedDraw?.card,
-          playerId: completedDraw?.playerId,
-          source: completedDraw?.source ?? "player-turn",
-          message
-        }
-      })
-    );
+    window.setTimeout(() => {
+      pendingDraw = completedDraw;
+      let resolvedMessage = message;
 
-    completedDraw?.completion?.({
-      resolved: true,
-      deck: completedDraw.deck,
-      card: completedDraw.card,
-      message
-    });
-  }, 260);
+      try {
+        resolvedMessage = afterClose(completedDraw) ?? message;
+      } finally {
+        pendingDraw = null;
+      }
+
+      finishClose(resolvedMessage);
+    }, Math.max(0, Number(effectDelay) || 0));
+  }, CARD_LAYER_FADE_DURATION);
 }
 
 // =====================================================
@@ -1151,6 +1185,7 @@ function storePendingCard() {
 
   const { deck, card, playerId } = pendingDraw;
   const player = cardGameState.players.get(playerId);
+  const actionStartedAt = performance.now();
 
   if (deck.storable === false || Number(deck.number) === 4) {
     cardResolution.textContent =
@@ -1165,11 +1200,6 @@ function storePendingCard() {
   }
 
   const destinationIndex = player.inventory.length;
-  const movementResolution = applyCardEffects(
-    deck,
-    card,
-    { movementOnly: true }
-  );
   player.inventory.push({
     deck,
     card,
@@ -1186,7 +1216,7 @@ function storePendingCard() {
   storeCardButton.disabled = true;
   useCardButton.disabled = true;
   cardResolution.textContent =
-    `${card.name} is moving into ${player.name}'s inventory. ${movementResolution}`;
+    `${card.name} is moving into ${player.name}'s inventory. Its movement effect will resolve after the lightbox closes.`;
 
   animateCardToInventory(deck, card, targetSlot, () => {
     window.dispatchEvent(
@@ -1199,9 +1229,24 @@ function storePendingCard() {
       })
     );
     useCardButton.disabled = false;
-    closeCardDraw(
-      `${player.name} stored ${card.name}.`
+    const remainingHold = Math.max(
+      0,
+      PROJECTED_LIGHTBOX_HOLD_DURATION -
+        (performance.now() - actionStartedAt)
     );
+    window.setTimeout(() => {
+      closeCardDraw("", {
+        effectDelay: CARD_EFFECT_DELAY_AFTER_CLOSE,
+        afterClose: () => {
+          const movementResolution = applyCardEffects(
+            deck,
+            card,
+            { movementOnly: true }
+          );
+          return `${player.name} stored ${card.name}. ${movementResolution}`;
+        }
+      });
+    }, remainingHold);
   });
 }
 
@@ -1684,18 +1729,22 @@ function usePendingCard() {
 
   const { deck, card, playerId } = pendingDraw;
   const player = cardGameState.players.get(playerId);
-  const resolution = applyCardEffects(deck, card);
 
   storeCardButton.disabled = true;
   useCardButton.disabled = true;
-  cardResolution.textContent = resolution;
+  cardResolution.textContent =
+    "Card selected. Its effects will resolve 0.5 seconds after this lightbox closes.";
 
   window.setTimeout(() => {
     useCardButton.disabled = false;
-    closeCardDraw(
-      `${player.name} used ${card.name}. ${resolution}`
-    );
-  }, 1100);
+    closeCardDraw("", {
+      effectDelay: CARD_EFFECT_DELAY_AFTER_CLOSE,
+      afterClose: () => {
+        const resolution = applyCardEffects(deck, card);
+        return `${player.name} used ${card.name}. ${resolution}`;
+      }
+    });
+  }, PROJECTED_LIGHTBOX_HOLD_DURATION);
 }
 
 // =====================================================

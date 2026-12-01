@@ -131,7 +131,7 @@
         5,
         6
       ],
-      "destroyedTint": "#ff3030",
+      "destroyedTint": "#A52835",
       "destroyedTilesRemainTraversable": true,
       "playersTakeAutomaticDamage": false,
       "hollowIsIndestructible": false,
