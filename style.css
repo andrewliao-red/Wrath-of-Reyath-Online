@@ -44,7 +44,7 @@
   --reyath-height: 0.85;
 
   /* Replace none with url("pictures-textures-assets/ui/homepage.jpg"). */
-  --homepage-background-image: none;
+  --homepage-background-image: url("pictures-textures-assets/ui/homepage.png");
 }
 
 * {
