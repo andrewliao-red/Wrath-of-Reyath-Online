@@ -47,17 +47,17 @@
     </div>
 
     <nav class="home-menu" aria-label="Main menu">
-      <button class="home-menu-button" id="home-play" type="button">
-        <span>01</span> Play
+      <button class="home-menu-button" id="home-play" data-button-art="play" type="button">
+        <span aria-hidden="true">01</span> Play
       </button>
-      <button class="home-menu-button" id="home-tutorial" type="button">
-        <span>02</span> Tutorial
+      <button class="home-menu-button" id="home-tutorial" data-button-art="tutorial" type="button">
+        <span aria-hidden="true">02</span> Tutorial
       </button>
-      <button class="home-menu-button" id="home-archive" type="button">
-        <span>03</span> Archive
+      <button class="home-menu-button" id="home-archive" data-button-art="archive" type="button">
+        <span aria-hidden="true">03</span> Archive
       </button>
-      <button class="home-menu-button" id="home-about" type="button">
-        <span>04</span> About
+      <button class="home-menu-button" id="home-about" data-button-art="about" type="button">
+        <span aria-hidden="true">04</span> About
       </button>
     </nav>
   </section>
@@ -69,8 +69,8 @@
     hidden
   >
     <header class="pre-game-header">
-      <button class="pre-game-back" type="button" data-pre-game-back>
-        ← Main menu
+      <button class="pre-game-back" type="button" data-pre-game-back data-button-art="back">
+        Back to main menu
       </button>
       <div>
         <p class="pre-game-kicker">Thayer Street records</p>
@@ -83,16 +83,16 @@
     </header>
 
     <nav class="archive-tabs" aria-label="Archive categories">
-      <button class="archive-tab is-active" type="button" data-archive-tab="characters" aria-pressed="true">
+      <button class="archive-tab is-active" type="button" data-archive-tab="characters" data-button-art="characters" aria-pressed="true">
         Characters
       </button>
-      <button class="archive-tab" type="button" data-archive-tab="cards" aria-pressed="false">
+      <button class="archive-tab" type="button" data-archive-tab="cards" data-button-art="cards" aria-pressed="false">
         Cards
       </button>
-      <button class="archive-tab" type="button" data-archive-tab="locations" aria-pressed="false">
+      <button class="archive-tab" type="button" data-archive-tab="locations" data-button-art="locations" aria-pressed="false">
         Locations
       </button>
-      <button class="archive-tab" type="button" data-archive-tab="weather" aria-pressed="false">
+      <button class="archive-tab" type="button" data-archive-tab="weather" data-button-art="weather" aria-pressed="false">
         Weather / Road
       </button>
     </nav>
@@ -145,8 +145,8 @@
     hidden
   >
     <header class="pre-game-header">
-      <button class="pre-game-back" type="button" data-pre-game-back>
-        ← Main menu
+      <button class="pre-game-back" type="button" data-pre-game-back data-button-art="back">
+        Back to main menu
       </button>
       <div>
         <p class="pre-game-kicker">Project notes</p>
@@ -235,7 +235,7 @@
         <p><strong>GOAL:</strong> Defeat the Reyath before the district falls.</p>
       </div>
 
-      <button class="narrative-continue-button" id="narrative-continue" type="button">
+      <button class="narrative-continue-button" id="narrative-continue" data-button-art="startgame" title="Continue to player setup" type="button">
         Continue to player setup
       </button>
     </section>
@@ -271,7 +271,7 @@
 
       <p class="game-setup-error" id="game-setup-error" aria-live="assertive"></p>
 
-      <button class="start-game-button" id="start-game" type="button">
+      <button class="start-game-button" id="start-game" data-button-art="startgame" type="button">
         Start game
       </button>
     </section>

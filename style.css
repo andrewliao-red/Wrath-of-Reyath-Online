@@ -42,16 +42,21 @@
   --pixel-shadow-small: 3px 3px 0 #070503;
   --pixel-inset: inset 0 0 0 2px rgb(255 255 255 / 5%);
   --pixel-grid: none;
+  /* Was 8px. Cap each inset on small controls so adjacent cuts never cross. */
+  --pixel-notch-size: 24px;
+  --cut: min(var(--pixel-notch-size), 40%);
   --pixel-notch: polygon(
-    8px 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    8px 100%,
-    0 calc(100% - 8px),
-    0 8px
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
   );
+  --button-hover-brightness: 1.16;
+  --button-hover-saturation: 1.35;
   --pixel-transition: 120ms steps(3, end);
 
   /*
@@ -122,7 +127,7 @@ output,
 button:focus-visible,
 .inventory-card:focus-visible,
 .archive-card-entry:focus-visible {
-  outline: 2px solid var(--player);
+  outline: 5px solid var(--player);
   outline-offset: 2px;
 }
 
@@ -2695,7 +2700,7 @@ body.is-resizing-panels * {
   z-index: 5;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(1500px, 94vw);
+  width: min(1500px, 125vw);
   margin: 0 auto;
   background: rgb(7 7 7 / 94%);
   border-bottom: 1px solid rgb(255 255 255 / 16%);
@@ -3832,4 +3837,128 @@ canvas,
   color: #ffe884;
   font-size: 0.45rem;
   transform: translateX(-50%);
+}
+
+/* BUTTON ART SCALE — relative to the button artwork before this pass. */
+:root {
+  --home-button-scale: 1.5;
+  --archive-button-scale: 2;
+  --tutorial-button-scale: 1.5;
+  --setup-button-scale: 2.5;
+}
+
+/* Give larger hit targets actual layout space rather than scaling over a neighbor. */
+.pre-game-home {
+  overflow-y: auto;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+}
+
+.home-title-lockup h1 { max-width: 100%; }
+
+.home-menu,
+.archive-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1vw, 18px);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.home-menu { width: 100%; }
+.archive-tabs { position: static; margin-block-start: 12px; }
+.archive-page .pre-game-header { border-bottom: 0; }
+
+.home-menu-button {
+  --base-h: clamp(64px, 9vh, 92px);
+  --base-max-w: 260px;
+  --button-scale: var(--home-button-scale);
+}
+#home-tutorial { --button-scale: var(--tutorial-button-scale); }
+.archive-tab {
+  --base-h: 54px;
+  --base-max-w: 375px;
+  --button-scale: var(--archive-button-scale);
+}
+.pre-game-back {
+  --base-h: 48px;
+  --base-max-w: 150px;
+  --button-scale: var(--home-button-scale);
+}
+.archive-page .pre-game-back { --button-scale: var(--archive-button-scale); }
+#narrative-continue {
+  --base-h: 46px;
+  --button-scale: var(--setup-button-scale);
+}
+#start-game {
+  --base-h: 44px;
+  --button-scale: var(--setup-button-scale);
+}
+#start-game[data-button-art="tutorial"] { --button-scale: var(--tutorial-button-scale); }
+
+@media (max-width: 680px) {
+  .home-menu-button { --base-h: 52px; }
+}
+
+/* Only replace a text button after its PNG loads. In high-contrast mode the
+   native text and keyboard focus style stay visible instead of relying on art. */
+@media (forced-colors: none) {
+  button[data-button-art][data-art-ready],
+  button[data-button-art][data-art-ready]:is(:hover, :active, :focus-visible, :disabled) {
+    --base-w: min(var(--base-max-w, 1000px), calc(var(--base-h) * var(--art-ratio)));
+    width: min(100%, calc(var(--base-w) * var(--button-scale)));
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: var(--art-ratio);
+    flex: 0 0 auto;
+    align-self: center;
+    justify-self: center;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    clip-path: none;
+    background: transparent var(--art-idle) center / contain no-repeat;
+    box-shadow: none;
+    color: transparent;
+    text-shadow: none;
+    image-rendering: pixelated;
+    /* Prevent invisible fallback text from increasing height on narrow screens. */
+    font-size: 0;
+    line-height: 0;
+    filter: brightness(var(--art-light, 1)) saturate(var(--art-color, 1)) var(--art-halo, brightness(1));
+  }
+
+  .home-menu-button[data-art-ready] > span { display: none; }
+  button.pre-game-back[data-button-art][data-art-ready] {
+    align-self: start;
+    justify-self: start;
+  }
+  button.archive-tab[data-art-ready][aria-pressed="true"] {
+    --art-halo: drop-shadow(0 0 3px var(--tutorial));
+  }
+  @media (hover: hover) {
+    button[data-art-ready]:enabled:hover {
+      --art-light: var(--button-hover-brightness);
+      --art-color: var(--button-hover-saturation);
+    }
+  }
+  button[data-button-art][data-art-ready]:focus-visible {
+    --art-halo: drop-shadow(0 0 2px white) drop-shadow(0 0 4px var(--player));
+  }
+  button[data-button-art][data-art-ready]:enabled:is(:active, [data-key-held]) {
+    background-image: var(--art-pressed, var(--art-idle));
+    --art-light: 1;
+    --art-color: 1;
+  }
+  button[data-art-ready]:disabled { opacity: 0.5; }
+}
+
+.archive-tabs {
+  --archive-button-scale: 1.5;
 }

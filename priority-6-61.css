@@ -4,8 +4,8 @@
 
 :root {
   /* Continue adjusting these four values by eye. */
-  --heart-icon-size: 110px;
-  --armor-icon-size: 20px;
+  --heart-icon-size: 100px;
+  --armor-icon-size: 35px;
   --perk-slot-size: 30px;
   --perk-icon-scale: 2.125;
 }

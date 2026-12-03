@@ -294,6 +294,47 @@ function getIdleAnimationConfig(spriteData = {}) {
 
 const archiveAnimationTimers = new Set();
 
+// Enhance real buttons only after their idle PNG loads. Missing artwork leaves
+// the native text, focus behavior and game actions intact.
+const buttonArtFiles = new Map();
+const boundButtonArt = new WeakMap();
+
+function loadButtonArt(key, state) {
+  const stem = key === "about" && state === "pressed" ? "aboutbutton" : key;
+  const path = `pictures-textures-assets/ui/buttons/${state}/${stem}-${state}.png`;
+  if (!buttonArtFiles.has(path)) {
+    buttonArtFiles.set(path, new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve({
+        url: `url("${image.src}")`,
+        ratio: image.naturalWidth / image.naturalHeight
+      });
+      image.onerror = () => resolve(null);
+      image.src = path;
+    }));
+  }
+  return buttonArtFiles.get(path);
+}
+
+function setButtonArt(button, key) {
+  if (boundButtonArt.get(button) === key) return;
+  boundButtonArt.set(button, key);
+  button.dataset.buttonArt = key;
+  button.removeAttribute("data-art-ready");
+  button.style.removeProperty("--art-pressed");
+  for (const state of ["idle", "pressed"]) {
+    loadButtonArt(key, state).then((art) => {
+      // The setup button can switch between match and tutorial while loading.
+      if (!art || boundButtonArt.get(button) !== key) return;
+      button.style.setProperty(`--art-${state}`, art.url);
+      if (state === "idle") {
+        button.style.setProperty("--art-ratio", String(art.ratio));
+        button.setAttribute("data-art-ready", "");
+      }
+    });
+  }
+}
+
 function setPreGamePage(pageName = "home") {
   const pages = {
     home: preGameHome,
@@ -374,6 +415,7 @@ function configureSetupExperience() {
     startGameButton.textContent = tutorialRequested
       ? "Start tutorial"
       : "Start game";
+    setButtonArt(startGameButton, tutorialRequested ? "tutorial" : "startgame");
   }
 }
 
@@ -8267,6 +8309,18 @@ async function initializeGame() {
   await initializeDiceScene(data.dice);
 }
 
+document.querySelectorAll("button[data-button-art]").forEach((button) => {
+  setButtonArt(button, button.dataset.buttonArt);
+  // :active handles pointer/touch; explicitly mirror a held activation key.
+  const release = () => button.removeAttribute("data-key-held");
+  button.addEventListener("keydown", (event) => {
+    if (!button.disabled && (event.key === " " || event.key === "Enter")) {
+      button.setAttribute("data-key-held", "");
+    }
+  });
+  button.addEventListener("keyup", release);
+  button.addEventListener("blur", release);
+});
 homePlayButton?.addEventListener("click", enterGameFromHome);
 homeTutorialButton?.addEventListener("click", enterTutorialFromHome);
 homeArchiveButton?.addEventListener("click", () => {
