@@ -28,6 +28,24 @@ const CARD_REVEAL_DELAY = 760;
 const PROJECTED_LIGHTBOX_HOLD_DURATION = 3000;
 const CARD_EFFECT_DELAY_AFTER_CLOSE = 500;
 const CARD_LAYER_FADE_DURATION = 260;
+const INVENTORY_UI_ROOT =
+  "pictures-textures-assets/inventory/inventory-ui";
+const PERK_ICON_PATHS = {
+  armor: `${INVENTORY_UI_ROOT}/effect-armor.png`,
+  "damage-buff": `${INVENTORY_UI_ROOT}/effect-damage-buff.png`,
+  "extra-heart": `${INVENTORY_UI_ROOT}/effect-extra-heart.png`,
+  "more-inventory": `${INVENTORY_UI_ROOT}/effect-more-inventory.png`,
+  notice: `${INVENTORY_UI_ROOT}/effect-notice.png`,
+  stealth: `${INVENTORY_UI_ROOT}/effect-stealth.png`
+};
+const EMPTY_CARD_ICON = `${INVENTORY_UI_ROOT}/backpack-card-icon.png`;
+const CHARACTER_KITS = {
+  "Baron Scorch": "baron",
+  "Harry Wizard": "harry",
+  "Elf Archer": "elf",
+  "Khaos Agent": "khaos",
+  "Jaune Knight": "knight"
+};
 
 let gameData = null;
 let activePlayerId = 1;
@@ -58,9 +76,25 @@ const cardGameState = {
 
 function createPlayerState(player) {
   const playerRules = gameData?.rules?.player ?? {};
-  const maxHealth = Number(
+  const abilityKit =
+    player.abilityKit ?? CHARACTER_KITS[player.characterName] ?? "adventurer";
+  const baseMaxHealth = Number(
     playerRules.maxHealth ?? DEFAULT_MAX_HEALTH
   );
+  const maxPotentialHealth = Math.max(
+    baseMaxHealth,
+    Number(player.abilities?.maxHealth) ||
+      (abilityKit === "knight" ? baseMaxHealth + 2 : baseMaxHealth)
+  );
+  const maxHealth = abilityKit === "knight"
+    ? Math.max(
+        baseMaxHealth + 1,
+        Math.min(
+          maxPotentialHealth,
+          Number(player.abilities?.startingMaxHealth) || baseMaxHealth + 1
+        )
+      )
+    : maxPotentialHealth;
   const maxArmor = Number(
     playerRules.maxArmor ?? DEFAULT_MAX_ARMOR
   );
@@ -72,9 +106,14 @@ function createPlayerState(player) {
     id: Number(player.id),
     name: player.name,
     characterName: player.characterName ?? player.name,
+    role: player.role ?? "Adventurer",
+    abilityKit,
+    abilities: { ...(player.abilities ?? {}) },
     controlType: player.controlType ?? "human",
     health: maxHealth,
     maxHealth,
+    maxPotentialHealth,
+    baseMaxHealth,
     armor: 0,
     maxArmor,
     inventory: [],
@@ -82,13 +121,17 @@ function createPlayerState(player) {
     maxInventoryCapacity: Number(
       playerRules.maxInventorySlots ?? DEFAULT_MAX_CARD_SLOTS
     ),
-    perks: [],
+    perks: abilityKit === "elf" ? ["stealth"] : [],
     statuses: [],
     notice: 0,
     turnNumber: 0,
     defeated: false,
     remainingMoves: 0,
-    skippedTurns: 0
+    skippedTurns: 0,
+    shieldReady: false,
+    counterReady: false,
+    lastHealTurn: -1,
+    pendingBonusMoves: 0
   };
 }
 
@@ -174,7 +217,13 @@ function getConditionDisplay(status) {
 function getPerkLabel(perk) {
   const labels = {
     "fur-trapper-boots": "Boots",
-    "adventurers-pack": "Pack"
+    "adventurers-pack": "Pack",
+    armor: "Armor active",
+    "damage-buff": "Damage buff",
+    "extra-heart": "Extra heart",
+    "more-inventory": "Extra inventory",
+    notice: "Reyath notice",
+    stealth: "Stealth"
   };
   return labels[perk] ?? perk;
 }
@@ -202,6 +251,22 @@ function decorateInventories() {
     const noticeCount = inventoryElement.querySelector(".notice-count");
     if (noticeCount) {
       noticeCount.textContent = `Notice: ${playerState.notice}`;
+    }
+
+    const noticeMeter = inventoryElement.querySelector(".notice-meter");
+    if (noticeMeter) {
+      const normalizedNotice = Math.min(5, Math.max(0, playerState.notice));
+      noticeMeter.style.setProperty(
+        "--notice-level",
+        `${(normalizedNotice / 5) * 100}%`
+      );
+      noticeMeter.classList.toggle("has-notice", playerState.notice > 0);
+      noticeMeter.setAttribute(
+        "aria-label",
+        `Notice level ${playerState.notice}`
+      );
+      const value = noticeMeter.querySelector(".notice-meter__value");
+      if (value) value.textContent = String(playerState.notice);
     }
 
     const conditionList = inventoryElement.querySelector(
@@ -290,9 +355,11 @@ function decorateInventories() {
       slot.dataset.slot = String(index);
 
       if (!storedCard) {
-        const label = document.createElement("span");
-        label.textContent = `Card ${index + 1}`;
-        slot.append(label);
+        const image = document.createElement("img");
+        image.className = "card-slot-placeholder";
+        image.src = EMPTY_CARD_ICON;
+        image.alt = `Empty card slot ${index + 1}`;
+        slot.append(image);
         return;
       }
 
@@ -327,23 +394,40 @@ function decorateInventories() {
     });
 
     const perkSlots = inventoryElement.querySelectorAll(".perk-slot");
+    const hasDamageBuff = getActiveStatuses(playerState, "status")
+      .some((status) => status.status === "damage-boost");
     const visiblePerks = [
-      ...(playerState.inventoryCapacity > DEFAULT_CARD_SLOTS
-        ? ["adventurers-pack"]
+      ...(playerState.armor > 0 ? ["armor"] : []),
+      ...(hasDamageBuff ? ["damage-buff"] : []),
+      ...(playerState.maxHealth > playerState.baseMaxHealth
+        ? ["extra-heart"]
         : []),
-      ...playerState.perks
+      ...(playerState.inventoryCapacity > DEFAULT_CARD_SLOTS
+        ? ["more-inventory"]
+        : []),
+      ...(playerState.notice > 0 ? ["notice"] : []),
+      ...(playerState.perks.includes("stealth") ? ["stealth"] : [])
     ];
 
     perkSlots.forEach((slot, index) => {
       const perk = visiblePerks[index];
-      const label = slot.querySelector("span");
+      slot.replaceChildren();
       slot.classList.toggle("is-unlocked", Boolean(perk));
       slot.setAttribute(
         "aria-label",
-        perk ? `Unlocked perk: ${getPerkLabel(perk)}` : `Locked perk slot ${index + 1}`
+        perk ? `Active effect: ${getPerkLabel(perk)}` : `Empty effect slot ${index + 1}`
       );
-      if (label) {
-        label.textContent = perk ? getPerkLabel(perk) : String(index + 1);
+      if (perk) {
+        const image = document.createElement("img");
+        image.src = PERK_ICON_PATHS[perk] ?? "";
+        image.alt = "";
+        image.title = getPerkLabel(perk);
+        slot.append(image);
+      } else {
+        const label = document.createElement("span");
+        label.className = "perk-fallback";
+        label.textContent = String(index + 1);
+        slot.append(label);
       }
     });
   });
@@ -690,6 +774,7 @@ function getPlayerCardWeight(deck, card) {
     gameData?.rules?.balance?.cardDrawMultipliers ?? {};
   const effects = getCardEffects(deck, card);
   let weight = getCardWeight(card);
+  const activePlayer = getActivePlayerState();
 
   if (
     effects.some(
@@ -699,6 +784,11 @@ function getPlayerCardWeight(deck, card) {
     )
   ) {
     weight *= Number(multipliers.damageBoost) || 3;
+    if (["baron", "knight"].includes(activePlayer?.abilityKit)) {
+      weight *= Number(
+        gameData?.rules?.characterAbilities?.damageBuffDrawMultiplier
+      ) || 1.8;
+    }
   }
 
   if (
@@ -1431,7 +1521,30 @@ function applyCardEffects(deck, card, options = {}) {
       case "health":
       case "armor": {
         getEffectTargets(effect).forEach((player) => {
+          const elfFoodImmunity =
+            player.abilityKit === "elf" &&
+            Number(effect.amount) < 0 &&
+            ["trash-pizza", "pepper"].includes(card.id);
+          if (elfFoodImmunity) {
+            messages.push(
+              `${player.name}'s recon training ignored ${card.name}'s health penalty.`
+            );
+            return;
+          }
+
           if (effect.type === "health") {
+            if (
+              player.abilityKit === "knight" &&
+              Number(effect.amount) > 0 &&
+              player.maxHealth < player.maxPotentialHealth &&
+              Math.random() <
+                (Number(player.abilities?.extraHeartChance) || 0.5)
+            ) {
+              player.maxHealth += 1;
+              messages.push(
+                `${player.name} gained an Extra Heart and can now reach ${player.maxHealth} HP.`
+              );
+            }
             changeHealth(player, Number(effect.amount) || 0);
           } else {
             player.armor = clamp(
@@ -1765,8 +1878,162 @@ window.addEventListener("wrath:active-player", (event) => {
   if (player) {
     player.turnNumber += 1;
     player.remainingMoves = 0;
+    player.lastHealTurn = -1;
+    if (player.pendingBonusMoves > 0) {
+      const amount = player.pendingBonusMoves;
+      player.pendingBonusMoves = 0;
+      player.remainingMoves = amount;
+      window.dispatchEvent(
+        new CustomEvent("wrath:player-movement", {
+          detail: {
+            playerId: player.id,
+            amount,
+            baseAmount: amount,
+            multiplier: 1,
+            total: amount,
+            source: "harry-card-transfer"
+          }
+        })
+      );
+    }
   }
   requestAnimationFrame(decorateInventories);
+});
+
+window.addEventListener("wrath:character-ability-query", (event) => {
+  if (!event.detail) return;
+  const player = cardGameState.players.get(
+    Number(event.detail.playerId)
+  );
+  if (!player) return;
+
+  event.detail.turnNumber = player.turnNumber;
+  event.detail.players = [...cardGameState.players.values()].map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    characterName: entry.characterName,
+    health: entry.health,
+    maxHealth: entry.maxHealth,
+    armor: entry.armor,
+    defeated: entry.defeated
+  }));
+  event.detail.storedFoodCards = player.inventory
+    .map((storedCard, slotIndex) => ({
+      slotIndex,
+      name: storedCard.card.name,
+      deckId: storedCard.deck.id
+    }))
+    .filter((storedCard) => storedCard.deckId === "deck01");
+});
+
+window.addEventListener("wrath:character-heal-request", (event) => {
+  if (!event.detail) return;
+  const healer = cardGameState.players.get(Number(event.detail.healerId));
+  const target = cardGameState.players.get(Number(event.detail.targetPlayerId));
+  if (healer?.abilityKit !== "harry" || !target || target.defeated) {
+    event.detail.message = "The healing spell has no valid target.";
+    return;
+  }
+  if (healer.lastHealTurn === healer.turnNumber) {
+    event.detail.message = "Harry has already healed one character this turn.";
+    return;
+  }
+  if (target.health >= target.maxHealth) {
+    event.detail.message = `${target.name} is already at full health.`;
+    return;
+  }
+  const restored = changeHealth(
+    target,
+    Math.max(1, Number(event.detail.amount) || 1)
+  );
+  healer.lastHealTurn = healer.turnNumber;
+  event.detail.applied = restored > 0;
+  event.detail.message = `${healer.characterName} restored ${restored} HP to ${target.name}.`;
+  decorateInventories();
+  emitGameStateUpdate("harry-heal");
+});
+
+window.addEventListener("wrath:harry-counter-request", (event) => {
+  if (!event.detail) return;
+  const player = cardGameState.players.get(Number(event.detail.playerId));
+  if (player?.abilityKit !== "harry") {
+    event.detail.message = "Only Harry Wizard can prepare a counter.";
+    return;
+  }
+  player.counterReady = true;
+  event.detail.applied = true;
+  event.detail.message = "Counter prepared. The next Reyath damage aimed at Harry will be reflected.";
+  emitGameStateUpdate("harry-counter-ready");
+});
+
+window.addEventListener("wrath:knight-shield-request", (event) => {
+  if (!event.detail) return;
+  const player = cardGameState.players.get(Number(event.detail.playerId));
+  if (player?.abilityKit !== "knight") {
+    event.detail.message = "Only Jaune Knight can raise this shield.";
+    return;
+  }
+  player.shieldReady = Boolean(event.detail.success);
+  event.detail.applied = player.shieldReady;
+  event.detail.message = player.shieldReady
+    ? "Shield raised. Jaune will block the next Reyath hit."
+    : "The guard timing missed; no shield block was prepared.";
+  emitGameStateUpdate("knight-shield");
+});
+
+window.addEventListener("wrath:food-card-transfer-request", (event) => {
+  if (!event.detail) return;
+  const giver = cardGameState.players.get(Number(event.detail.playerId));
+  const target = cardGameState.players.get(Number(event.detail.targetPlayerId));
+  const slotIndex = Number(event.detail.slotIndex);
+  const storedCard = giver?.inventory?.[slotIndex];
+
+  if (
+    giver?.abilityKit !== "harry" ||
+    !target ||
+    target.defeated ||
+    storedCard?.deck?.id !== "deck01"
+  ) {
+    event.detail.message = "That Deck 01 card can no longer be transferred.";
+    return;
+  }
+
+  giver.inventory.splice(slotIndex, 1);
+  const previousActivePlayerId = activePlayerId;
+  activePlayerId = target.id;
+  const movementEffects = getCardEffects(storedCard.deck, storedCard.card)
+    .filter((effect) => ["movement", "player-movement"].includes(effect.type));
+  const movement = movementEffects.reduce(
+    (total, effect) => total + Math.max(0, Number(effect.amount) || 0),
+    0
+  );
+  const resolution = applyCardEffects(
+    storedCard.deck,
+    storedCard.card,
+    { skipMovement: true }
+  );
+  target.pendingBonusMoves += movement;
+  activePlayerId = previousActivePlayerId;
+  event.detail.applied = true;
+  event.detail.message = `${giver.characterName} gave ${storedCard.card.name} to ${target.name}. ${resolution}${movement > 0 ? ` ${movement} move${movement === 1 ? "" : "s"} will be available on that player's next turn.` : ""}`;
+  decorateInventories();
+  emitGameStateUpdate("harry-food-transfer");
+});
+
+window.addEventListener("wrath:stealth-query", (event) => {
+  if (!event.detail) return;
+  const player = cardGameState.players.get(Number(event.detail.playerId));
+  event.detail.stealthed = Boolean(
+    player &&
+    !player.defeated &&
+    (
+      player.abilityKit === "elf" ||
+      player.perks.includes("stealth") ||
+      getActiveStatuses(player, "status").some(
+        (status) => status.status === "stealth"
+      )
+    )
+  );
 });
 
 window.addEventListener("wrath:automation-state-query", (event) => {
@@ -1794,6 +2061,29 @@ window.addEventListener("wrath:automation-turn-start", (event) => {
 
   const mode = queryAutomationMode(player.id);
   if (!mode.automated) return;
+
+  if (player.abilityKit === "harry") {
+    const healingTarget = [...cardGameState.players.values()]
+      .filter((candidate) => !candidate.defeated)
+      .filter((candidate) => candidate.health < candidate.maxHealth)
+      .sort((first, second) =>
+        (first.health / first.maxHealth) -
+          (second.health / second.maxHealth) ||
+        first.id - second.id
+      )[0];
+    if (healingTarget && player.lastHealTurn !== player.turnNumber) {
+      changeHealth(healingTarget, 1);
+      player.lastHealTurn = player.turnNumber;
+      player.counterReady = true;
+      event.detail.usedCharacterAbility = true;
+      emitGameStateUpdate("bot-harry-heal");
+    }
+  } else if (player.abilityKit === "knight") {
+    player.shieldReady = true;
+    event.detail.usedCharacterAbility = true;
+    emitGameStateUpdate("bot-knight-shield");
+  }
+
   const storedCardIndex = chooseStoredCardForAutomation(
     player,
     mode.autoplay
@@ -1908,6 +2198,41 @@ window.addEventListener("wrath:reyath-attack-resolution", (event) => {
       result
     ])
   );
+  const counteringHarry = [...cardGameState.players.values()].find(
+    (player) =>
+      !player.defeated &&
+      player.abilityKit === "harry" &&
+      player.counterReady
+  );
+
+  if (
+    counteringHarry &&
+    damage > 0 &&
+    (detail.playerIds ?? []).length > 0
+  ) {
+    counteringHarry.counterReady = false;
+    detail.results = (detail.playerIds ?? []).map((playerId) => ({
+      playerId: Number(playerId),
+      roll: manualRolls.get(Number(playerId))?.roll ?? null,
+      dodged: false,
+      blocked: false,
+      reflected: true,
+      damage: 0
+    }));
+    detail.message =
+      `${counteringHarry.characterName} countered the attack and reflected ${damage} damage to Reyath.`;
+    window.dispatchEvent(
+      new CustomEvent("wrath:encounter-success", {
+        detail: {
+          playerIds: [counteringHarry.id],
+          damage,
+          source: "harry-counter"
+        }
+      })
+    );
+    emitGameStateUpdate("harry-counter");
+    return;
+  }
 
   (detail.playerIds ?? []).forEach((playerId) => {
     const player = cardGameState.players.get(Number(playerId));
@@ -1919,14 +2244,40 @@ window.addEventListener("wrath:reyath-attack-resolution", (event) => {
       : dodgeThreshold > 0
         ? Math.floor(Math.random() * 6) + 1
         : null;
-    const attackDodged = manualResult
+    let attackDodged = manualResult
       ? Boolean(manualResult.dodged)
       : defenseRoll !== null && defenseRoll >= dodgeThreshold;
-    const resolvedDamage = manualResult
+    let resolvedDamage = manualResult
       ? Math.max(0, Number(manualResult.damage) || 0)
       : attackDodged
         ? 0
         : damage;
+    let blocked = false;
+    let reflected = false;
+
+    if (!attackDodged && resolvedDamage > 0 && player.shieldReady) {
+      player.shieldReady = false;
+      resolvedDamage = 0;
+      blocked = true;
+    } else if (
+      !attackDodged &&
+      resolvedDamage > 0 &&
+      player.abilityKit === "harry" &&
+      player.counterReady
+    ) {
+      player.counterReady = false;
+      reflected = true;
+      window.dispatchEvent(
+        new CustomEvent("wrath:encounter-success", {
+          detail: {
+            playerIds: [player.id],
+            damage: resolvedDamage,
+            source: "harry-counter"
+          }
+        })
+      );
+      resolvedDamage = 0;
+    }
 
     if (!attackDodged && resolvedDamage > 0) {
       if (detail.damageType === "hearing") {
@@ -1944,6 +2295,8 @@ window.addEventListener("wrath:reyath-attack-resolution", (event) => {
       playerId: player.id,
       roll: defenseRoll,
       dodged: attackDodged,
+      blocked,
+      reflected,
       damage: attackDodged ? 0 : resolvedDamage
     });
   });
@@ -1954,6 +2307,12 @@ window.addEventListener("wrath:reyath-attack-resolution", (event) => {
     : results.map((result) => {
         if (result.dodged) {
           return `Player ${result.playerId} rolled ${result.roll} and dodged.`;
+        }
+        if (result.blocked) {
+          return `Player ${result.playerId}'s shield blocked the attack.`;
+        }
+        if (result.reflected) {
+          return `Player ${result.playerId} reflected the attack back to Reyath.`;
         }
         const rollMessage = result.roll === null
           ? ""
@@ -2162,6 +2521,35 @@ window.addEventListener("wrath:encounter-failure", (event) => {
   const damage = Math.max(0, Number(event.detail?.damage) || 0);
 
   if (!player || player.defeated) return;
+
+  if (damage > 0 && player.shieldReady) {
+    player.shieldReady = false;
+    event.detail.blocked = true;
+    event.detail.damage = 0;
+    emitGameStateUpdate("knight-shield-block");
+    return;
+  }
+
+  if (
+    damage > 0 &&
+    player.abilityKit === "harry" &&
+    player.counterReady
+  ) {
+    player.counterReady = false;
+    event.detail.reflected = true;
+    event.detail.damage = 0;
+    window.dispatchEvent(
+      new CustomEvent("wrath:encounter-success", {
+        detail: {
+          playerIds: [player.id],
+          damage,
+          source: "harry-counter"
+        }
+      })
+    );
+    emitGameStateUpdate("harry-counter");
+    return;
+  }
 
   if (event.detail?.damageType === "hearing") {
     player.health = clamp(

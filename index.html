@@ -8,10 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Jersey+20&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap"
     rel="stylesheet"
   >
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="priority-6-61.css">
 
   <script type="importmap">
     {
@@ -49,11 +50,14 @@
       <button class="home-menu-button" id="home-play" type="button">
         <span>01</span> Play
       </button>
+      <button class="home-menu-button" id="home-tutorial" type="button">
+        <span>02</span> Tutorial
+      </button>
       <button class="home-menu-button" id="home-archive" type="button">
-        <span>02</span> Archive
+        <span>03</span> Archive
       </button>
       <button class="home-menu-button" id="home-about" type="button">
-        <span>03</span> About
+        <span>04</span> About
       </button>
     </nav>
   </section>
@@ -221,37 +225,14 @@
       </header>
 
       <div class="narrative-grid">
-        <article>
-          <p class="narrative-number">01</p>
-          <h2>The threat</h2>
-          <p>
-            The Reyath is a creature from the Hollow. It follows activity,
-            notice, and noise while attacking players and demolishing locations.
-          </p>
-        </article>
-
-        <article>
-          <p class="narrative-number">02</p>
-          <h2>Your team</h2>
-          <p>
-            Your adventure party must save the village of Thayer. Draw cards, gather
-            food and armor, cross the board, and cooperate against the Reyath.
-          </p>
-        </article>
-
-        <article>
-          <p class="narrative-number">03</p>
-          <h2>Your objective</h2>
           <p>
             Reduce the Reyath's health to zero. Entering its tile begins combat,
             where successful dice rolls damage it and force it back to the Hollow.
           </p>
-        </article>
       </div>
 
       <div class="narrative-outcomes" aria-label="Victory and defeat conditions">
-        <p><strong>Victory:</strong> Defeat the Reyath before the district falls.</p>
-        <p><strong>Defeat:</strong> Every player loses all health, or every location is demolished.</p>
+        <p><strong>GOAL:</strong> Defeat the Reyath before the district falls.</p>
       </div>
 
       <button class="narrative-continue-button" id="narrative-continue" type="button">
@@ -328,6 +309,15 @@
           <button class="board-control" id="zoom-in" type="button" aria-label="Zoom in">+</button>
           <button class="board-control reset-control" id="reset-view" type="button">Reset view</button>
           <button
+            class="board-control camera-follow-control"
+            id="camera-follow-toggle"
+            type="button"
+            aria-label="Disable active-turn camera tracking"
+            aria-pressed="true"
+          >
+            Camera: Follow
+          </button>
+          <button
             class="board-control sound-control"
             id="sound-toggle"
             type="button"
@@ -343,7 +333,7 @@
         class="board-viewport"
         id="board-viewport"
         tabindex="0"
-        aria-label="Navigable three-dimensional game board. Left-drag to pan, scroll to zoom, and middle-drag or right-drag to orbit."
+        aria-label="Navigable three-dimensional game board. WASD or arrow keys move the active character. Left-drag pans, scroll zooms, and middle-drag or right-drag orbits."
       >
         <div class="board-canvas" id="board-canvas">
           <canvas
@@ -353,7 +343,7 @@
           ></canvas>
 
           <p class="board-instructions" aria-hidden="true">
-            Left-drag: pan · Wheel: zoom · Middle/right-drag: orbit
+            WASD/arrows: move · Q/E/Z/C: Khaos diagonal · Wheel: zoom · Drag: camera
           </p>
 
           <ol
@@ -405,6 +395,15 @@
           disabled
         >
           Autoplay: Off
+        </button>
+
+        <button
+          class="character-ability-button"
+          id="character-ability"
+          type="button"
+          disabled
+        >
+          Character ability
         </button>
       </div>
 
@@ -462,6 +461,27 @@
       >
         Continue tutorial
       </button>
+
+      <div
+        class="tutorial-complete-actions"
+        id="tutorial-complete-actions"
+        hidden
+      >
+        <button
+          class="tutorial-continue-button tutorial-complete-button--play"
+          id="tutorial-start-match"
+          type="button"
+        >
+          Continue to game
+        </button>
+        <button
+          class="tutorial-continue-button tutorial-complete-button--restart"
+          id="tutorial-restart"
+          type="button"
+        >
+          Restart tutorial
+        </button>
+      </div>
     </aside>
   </div>
 
@@ -588,6 +608,37 @@
       <h2 id="game-over-title">The expedition has ended</h2>
       <p id="game-over-message"></p>
       <button id="restart-game" type="button">Start a new game</button>
+    </section>
+  </div>
+
+  <div
+    class="ability-layer"
+    id="ability-layer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ability-title"
+    aria-describedby="ability-description"
+    hidden
+  >
+    <section class="ability-panel">
+      <p class="ability-kicker" id="ability-kicker">Character ability</p>
+      <h2 id="ability-title">Choose an action</h2>
+      <p id="ability-description"></p>
+
+      <div class="ability-content" id="ability-content"></div>
+
+      <div class="ability-timing-game" id="ability-timing-game" hidden>
+        <div class="ability-timing-track" aria-hidden="true">
+          <span class="ability-timing-target"></span>
+          <span class="ability-timing-cursor" id="ability-timing-cursor"></span>
+        </div>
+        <button id="ability-timing-action" type="button">Release</button>
+      </div>
+
+      <button class="ability-close-button" id="ability-close" type="button">
+        Return to turn
+      </button>
+      <p class="ability-result" id="ability-result" aria-live="polite"></p>
     </section>
   </div>
 </body>

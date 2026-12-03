@@ -1,0 +1,116 @@
+/* Priority 6.61 final cascade.
+   Loaded after style.css so these inventory controls cannot be overwritten by
+   older responsive/theme rules. */
+
+:root {
+  /* Continue adjusting these four values by eye. */
+  --heart-icon-size: 110px;
+  --armor-icon-size: 20px;
+  --perk-slot-size: 30px;
+  --perk-icon-scale: 2.125;
+}
+
+.stat-point.health-point,
+.stat-point.health-point.is-filled,
+.stat-point.armor-point,
+.stat-point.armor-point.is-filled {
+  background: transparent;
+  clip-path: none;
+}
+
+.health-point img,
+.armor-point img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.perk-slot {
+  width: var(--perk-slot-size);
+  height: var(--perk-slot-size);
+  overflow: visible;
+}
+
+.perk-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: rotate(-45deg) scale(var(--perk-icon-scale));
+}
+
+/* Remove the generated black notched shape around stored cards. */
+.stored-card-button {
+  background: transparent;
+  clip-path: none;
+}
+
+.stored-card-button::before,
+.stored-card-button::after {
+  content: none;
+}
+
+.stored-card-button span {
+  border-top: 2px solid #ffa800;
+  background: #ffd2a3;
+  color: #000;
+  text-shadow: none;
+}
+
+/* Center both stat types. Flex shrinking keeps Jaune Knight's extra hearts in
+   the same upper-right rectangle instead of creating an implicit second row. */
+.stat-row {
+  overflow: hidden;
+  align-items: center;
+}
+
+.stat-track {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: clamp(1px, 0.18vw, 3px);
+  overflow: hidden;
+  padding-block: 2px;
+}
+
+.stat-point.health-point,
+.stat-point.armor-point {
+  min-width: 0;
+  height: auto;
+  max-height: calc(100% - 2px);
+  align-self: center;
+  aspect-ratio: 1;
+}
+
+.stat-point.health-point {
+  flex: 0 1 var(--heart-icon-size);
+  width: var(--heart-icon-size);
+}
+
+.stat-point.armor-point {
+  flex: 0 1 var(--armor-icon-size);
+  width: var(--armor-icon-size);
+}
+
+.tutorial-complete-actions[hidden] {
+  display: none;
+}
+
+.tutorial-complete-actions {
+  display: flex;
+  width: min(100%, 760px);
+  flex-wrap: wrap;
+  gap: clamp(10px, 1.5vw, 18px);
+}
+
+.tutorial-complete-actions .tutorial-continue-button {
+  flex: 1 1 260px;
+  justify-self: auto;
+}
+
+.tutorial-complete-button--restart {
+  border-color: #ffa800;
+  background: #3c2400;
+  color: #fff4df;
+}

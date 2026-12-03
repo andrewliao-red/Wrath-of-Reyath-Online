@@ -30,8 +30,29 @@
   --location-tile-ratio: 5 / 3.25;
   --card-ratio: 2.5 / 3.25;
   --inventory-panel-height: clamp(150px, 22vh, 250px);
-  --font: "Spectral", Georgia, "Times New Roman", serif;
-  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-body: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Jersey 20", "Pixelify Sans", sans-serif;
+  --font-ui: "Silkscreen", "Pixelify Sans", monospace;
+  --font: var(--font-body);
+
+  /* Reusable pixel-interface rules. */
+  --pixel-unit: 4px;
+  --pixel-border: 2px;
+  --pixel-shadow: 6px 6px 0 #070503;
+  --pixel-shadow-small: 3px 3px 0 #070503;
+  --pixel-inset: inset 0 0 0 2px rgb(255 255 255 / 5%);
+  --pixel-grid: none;
+  --pixel-notch: polygon(
+    8px 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0 calc(100% - 8px),
+    0 8px
+  );
+  --pixel-transition: 120ms steps(3, end);
 
   /*
     REYATH SPRITE PROPORTIONS
@@ -61,10 +82,12 @@ body {
 }
 
 body {
-  min-width: 760px;
+  min-width: 320px;
   background: var(--background);
   color: var(--text);
   font-family: var(--font);
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
 }
 
 button {
@@ -74,6 +97,14 @@ button {
 h1,
 h2,
 h3,
+.home-title-lockup,
+.panel-heading,
+.turn-transition-panel,
+.narrative-header,
+.game-over-panel {
+  font-family: var(--font-display);
+}
+
 button,
 select,
 output,
@@ -81,8 +112,11 @@ output,
 .inventory-card__label,
 .inventory-card__status,
 .turn-phase,
-.remaining-moves {
-  font-family: var(--font-display);
+.remaining-moves,
+.reyath-hud,
+.board-event-log,
+.notice-meter {
+  font-family: var(--font-ui);
 }
 
 button:focus-visible,
@@ -1368,6 +1402,464 @@ h2 {
   }
 }
 
+/* =====================================================
+   PRIORITY 6.6 — HAND-CRAFTED PIXEL FANTASY UI
+   ===================================================== */
+
+/* Typography has one job per family: display, reading, or controls. */
+.home-title-lockup h1,
+.pre-game-header h1,
+.archive-panel-heading h2,
+.about-content h2,
+.board-toolbar > h2,
+.inventory-section > h2,
+.deck-section > h2,
+.dice-section > h2,
+.turn-transition-panel h2,
+.encounter-panel h2,
+.game-over-panel h2,
+.ability-panel h2 {
+  font-family: var(--font-display);
+}
+
+.tutorial-panel,
+.card-draw-dialog,
+.archive-card-tooltip,
+.archive-card-browser,
+.about-content,
+.ability-description,
+.ability-content,
+.ability-result {
+  font-family: var(--font-body);
+}
+
+button,
+select,
+output,
+.inventory-card,
+.reyath-hud,
+.turn-readout,
+.board-event-log,
+.condition-chip {
+  font-family: var(--font-ui);
+}
+
+/* Remove the former square-grid surface treatment entirely. */
+.board-toolbar,
+.dice-section,
+.inventory-card,
+.narrative-dialog,
+.game-setup-dialog,
+.tutorial-panel,
+.card-draw-dialog,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel,
+.archive-character-card,
+.archive-deck,
+.archive-card-entry,
+.archive-tile-entry,
+.about-content article,
+.ability-panel {
+  background-image: none;
+}
+
+/* Eight-bit notches replace generic sharp rectangles and soft app cards. */
+.board-control,
+.roll-button,
+.finish-movement-button,
+.autoplay-toggle,
+.character-ability-button,
+.narrative-continue-button,
+.tutorial-continue-button,
+.start-game-button,
+.controller-type-toggle,
+.player-count-control button,
+.card-action-button,
+.encounter-roll-button,
+#restart-game,
+.home-menu-button,
+.archive-tab,
+.archive-deck,
+.pre-game-back,
+.ability-close-button,
+#ability-timing-action,
+.ability-action-button,
+.inventory-card,
+.turn-readout,
+.reyath-hud,
+.condition-chip,
+.card-draw-dialog,
+.tutorial-panel,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel,
+.ability-panel {
+  clip-path: var(--pixel-notch);
+}
+
+.character-ability-button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 2px solid var(--tutorial);
+  background: #2c1f0b;
+  color: var(--gold-bright);
+  box-shadow: var(--pixel-shadow-small);
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.character-ability-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.character-ability-button:not(:disabled):hover,
+.character-ability-button:not(:disabled):focus-visible {
+  background: var(--tutorial);
+  color: #171006;
+}
+
+.character-selection-role {
+  align-self: start;
+  padding: 3px 7px;
+  border: 1px solid var(--tutorial);
+  background: #2f210e;
+  color: var(--gold-bright);
+  font-family: var(--font-ui);
+  font-size: clamp(0.5rem, 0.72vw, 0.66rem);
+  text-transform: uppercase;
+  clip-path: var(--pixel-notch);
+}
+
+/* Inventory shell and its readable parchment compartments. */
+.inventory-card {
+  padding: clamp(5px, 0.55vw, 8px) 16px clamp(5px, 0.55vw, 8px)
+    clamp(5px, 0.55vw, 8px);
+  border: 2px solid #ffa800;
+  background: #3c2400;
+  box-shadow: 4px 4px 0 #160d00;
+  transition: none;
+}
+
+.inventory-card:hover {
+  border-color: #ffa800;
+  box-shadow: 4px 4px 0 #160d00;
+  transform: none;
+}
+
+.inventory-card.is-active,
+.inventory-card.is-active:hover {
+  border-color: var(--player);
+  box-shadow:
+    4px 4px 0 rgb(56 232 224 / 30%),
+    inset 0 0 0 2px var(--player);
+}
+
+.inventory-interface {
+  padding: 4px;
+  border: 2px solid #ffa800;
+  background: #3c2400;
+}
+
+.character-slot,
+.stat-row,
+.inventory-card-slot,
+.perk-slot {
+  border: 2px solid #ffa800;
+  background: #ffd2a3;
+  color: #2b1800;
+}
+
+.inventory-card:hover .character-slot,
+.inventory-card:hover .stat-row,
+.inventory-card:hover .inventory-card-slot,
+.inventory-card:hover .perk-slot {
+  border-color: #ffa800;
+}
+
+.inventory-card.is-active .character-slot,
+.inventory-card.is-active .stat-row,
+.inventory-card.is-active .inventory-card-slot,
+.inventory-card.is-active .perk-slot {
+  border-color: var(--player);
+}
+
+.inventory-card__label,
+.inventory-card__status,
+.inventory-card h3 {
+  color: #fff4df;
+}
+
+.inventory-card__status {
+  color: var(--player);
+}
+
+.inventory-character-image {
+  width: min(86%, 54px);
+  height: min(86%, 54px);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.stat-row__label,
+.stat-count {
+  color: #3a2100;
+}
+
+.stat-point {
+  position: relative;
+  width: min(100%, 34px);
+  max-height: 34px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: transparent;
+  clip-path: none;
+}
+
+.stat-point img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: brightness(0);
+  opacity: 0.68;
+}
+
+.health-point.is-filled img,
+.armor-point.is-filled img {
+  filter: none;
+  opacity: 1;
+}
+
+.card-slot-placeholder {
+  width: min(100%, 100px);
+  height: min(100%, 100px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0.72;
+}
+
+.stored-card-button {
+  clip-path: var(--pixel-notch);
+}
+
+.perk-slot {
+  overflow: hidden;
+}
+
+.perk-slot img {
+  width: 135%;
+  height: 135%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transform: rotate(-45deg);
+}
+
+.perk-slot:not(.is-unlocked) img {
+  display: none;
+}
+
+.perk-slot.is-unlocked {
+  border-color: #ffa800;
+  background: #ffd2a3;
+}
+
+.perk-slot .perk-fallback {
+  color: #3a2100;
+  transform: rotate(-45deg);
+}
+
+/* Notice is now a right-edge meter instead of another line of metadata. */
+.notice-count {
+  display: none;
+}
+
+.notice-meter {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  right: 4px;
+  bottom: 10px;
+  display: grid;
+  width: 8px;
+  align-items: end;
+  overflow: visible;
+  border: 1px solid #ffcf3a;
+  background: #291b02;
+}
+
+.notice-meter__fill {
+  width: 100%;
+  height: var(--notice-level, 0%);
+  min-height: 0;
+  background: #ffd52f;
+  transition: height 220ms steps(5, end);
+}
+
+.notice-meter__icon {
+  position: absolute;
+  right: -7px;
+  bottom: -8px;
+  display: none;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.notice-meter.has-notice .notice-meter__icon {
+  display: block;
+}
+
+.notice-meter__value {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  color: #ffe884;
+  font-size: 0.45rem;
+  transform: translateX(-50%);
+}
+
+/* Character ability lightbox and timing mini-game. */
+.ability-layer[hidden] {
+  display: none;
+}
+
+.ability-layer {
+  position: fixed;
+  z-index: 3900;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(5 3 2 / 86%);
+}
+
+.ability-panel {
+  width: min(680px, 94vw);
+  max-height: 88vh;
+  padding: clamp(18px, 3vw, 30px);
+  overflow: auto;
+  border: 3px solid var(--gold);
+  background: #21150a;
+  box-shadow: 10px 10px 0 #070402;
+}
+
+.ability-kicker {
+  color: var(--tutorial);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.ability-panel h2 {
+  margin-block: 5px 10px;
+  color: var(--gold-bright);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 400;
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+#ability-description {
+  color: #e7d6bb;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.ability-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 9px;
+  margin-block: 18px;
+}
+
+.ability-action-button,
+.ability-close-button,
+#ability-timing-action {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 2px solid #ffa800;
+  background: #3c2400;
+  color: #fff1d7;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.ability-action-button:hover,
+.ability-action-button:focus-visible,
+#ability-timing-action:hover,
+#ability-timing-action:focus-visible {
+  background: #ffa800;
+  color: #251300;
+}
+
+.ability-close-button {
+  border-color: var(--soft-line);
+  color: var(--muted);
+}
+
+.ability-timing-game {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+
+.ability-timing-game[hidden] {
+  display: none;
+}
+
+.ability-timing-track {
+  position: relative;
+  height: 38px;
+  overflow: hidden;
+  border: 3px solid #ffa800;
+  background: #100a03;
+}
+
+.ability-timing-target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 42%;
+  width: 16%;
+  background: rgb(77 187 120 / 62%);
+  box-shadow: inset 0 0 0 2px var(--healing);
+}
+
+.ability-timing-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: #fff;
+  box-shadow: 0 0 0 2px #111;
+}
+
+.ability-result {
+  min-height: 1.5em;
+  margin-top: 10px;
+  color: var(--tutorial);
+}
+
+@media (max-width: 760px) {
+  .character-ability-button {
+    min-height: 30px;
+    font-size: 0.62rem;
+  }
+
+  .inventory-card {
+    padding-right: 15px;
+  }
+
+  .ability-panel {
+    padding: 16px;
+  }
+}
+
 @media (max-width: 680px) {
   .tutorial-layer {
     padding: 12px;
@@ -2089,7 +2581,7 @@ body.is-resizing-panels * {
 
 .home-menu {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   width: min(1040px, 94vw);
   margin-inline: auto;
   border: 1px solid rgb(215 179 106 / 55%);
@@ -2611,6 +3103,343 @@ body.is-resizing-panels * {
   line-height: 1.7;
 }
 
+/* =====================================================
+   PRIORITY 6.5 — PIXEL INTERFACE SYSTEM
+
+   Rules: square corners, hard two-pixel borders, stepped
+   motion, grid/dither surfaces, and no soft UI blur.
+   ===================================================== */
+
+button,
+select,
+output,
+.narrative-dialog,
+.game-setup-dialog,
+.tutorial-panel,
+.card-draw-dialog,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel,
+.inventory-card,
+.inventory-interface,
+.reyath-hud,
+.turn-readout,
+.board-event-log li,
+.archive-character-card,
+.archive-deck,
+.archive-card-entry,
+.archive-tile-entry,
+.about-content article {
+  border-radius: 0;
+}
+
+button {
+  transition:
+    color var(--pixel-transition),
+    background-color var(--pixel-transition),
+    border-color var(--pixel-transition),
+    transform 70ms steps(2, end),
+    box-shadow var(--pixel-transition);
+}
+
+button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none !important;
+}
+
+img,
+canvas,
+.deck-card,
+.character-selection-portrait,
+.archive-character-portrait img,
+.archive-card-entry img,
+.archive-tile-entry img {
+  image-rendering: pixelated;
+}
+
+.board-viewport,
+.dice,
+.deck-card,
+.inventory-card,
+.narrative-dialog,
+.game-setup-dialog,
+.tutorial-panel,
+.card-draw-dialog,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel {
+  border-width: var(--pixel-border);
+}
+
+.narrative-dialog,
+.game-setup-dialog,
+.card-draw-dialog,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel {
+  background-color: var(--surface);
+  background-image: var(--pixel-grid);
+  background-size: 8px 8px;
+  box-shadow:
+    var(--pixel-shadow),
+    var(--pixel-inset);
+}
+
+.narrative-layer,
+.game-setup-layer,
+.tutorial-layer,
+.turn-transition-layer,
+.encounter-layer,
+.game-over-layer,
+.card-draw-layer {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.board-control,
+.roll-button,
+.finish-movement-button,
+.autoplay-toggle,
+.narrative-continue-button,
+.tutorial-continue-button,
+.start-game-button,
+.controller-type-toggle,
+.player-count-control button,
+.card-action-button,
+.encounter-roll-button,
+#restart-game,
+.home-menu-button,
+.archive-tab,
+.archive-deck,
+.pre-game-back {
+  border-width: var(--pixel-border);
+  box-shadow: var(--pixel-shadow-small);
+  letter-spacing: 0.06em;
+}
+
+.board-control:hover:not(:disabled),
+.board-control:focus-visible,
+.roll-button:hover:not(:disabled),
+.finish-movement-button:hover:not(:disabled),
+.autoplay-toggle:hover:not(:disabled),
+.start-game-button:hover:not(:disabled),
+.controller-type-toggle:hover:not(:disabled),
+.card-action-button:hover:not(:disabled),
+.encounter-roll-button:hover:not(:disabled),
+#restart-game:hover,
+.home-menu-button:hover,
+.archive-tab:hover,
+.pre-game-back:hover {
+  box-shadow:
+    var(--pixel-shadow-small),
+    inset 0 -3px rgb(0 0 0 / 28%);
+}
+
+.camera-follow-control {
+  min-width: 112px;
+  padding-inline: 8px;
+}
+
+.camera-follow-control[aria-pressed="true"] {
+  border-color: var(--player);
+  color: var(--player);
+}
+
+.board-toolbar {
+  min-height: 34px;
+  padding: 3px 4px;
+  border: 1px solid var(--soft-line);
+  background:
+    var(--pixel-grid),
+    var(--panel);
+  background-size: 8px 8px;
+}
+
+.reyath-hud {
+  padding: 5px 8px;
+  border: 1px solid var(--reyath);
+  background: #120d18;
+  box-shadow: var(--pixel-inset);
+}
+
+.reyath-health-track {
+  height: 10px;
+  border-width: 2px;
+}
+
+#reyath-health-fill {
+  transition: width 320ms steps(10, end), background-color 120ms steps(2, end);
+}
+
+.board-instructions,
+.board-event-log li {
+  border-width: 2px;
+  background: rgb(13 10 8 / 94%);
+  box-shadow: var(--pixel-shadow-small);
+}
+
+.dice-section {
+  padding: 6px 8px;
+  border: 2px solid var(--soft-line);
+  background:
+    var(--pixel-grid),
+    var(--panel);
+  background-size: 8px 8px;
+}
+
+.turn-readout {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--player);
+  background: #0b1b1a;
+}
+
+.inventory-grid {
+  padding: 2px;
+  border: 1px solid var(--soft-line);
+  background: var(--background);
+}
+
+.inventory-card {
+  border-color: var(--soft-line);
+  background:
+    var(--pixel-grid),
+    var(--surface);
+  background-size: 8px 8px;
+  box-shadow:
+    var(--pixel-shadow-small),
+    var(--pixel-inset);
+}
+
+.inventory-card.is-active {
+  border-color: var(--player);
+  box-shadow:
+    4px 4px 0 rgb(56 232 224 / 28%),
+    inset 0 0 0 2px var(--player);
+}
+
+.inventory-interface,
+.character-slot,
+.stat-row,
+.inventory-card-slot,
+.perk-slot {
+  border-width: 2px;
+  background-color: rgb(13 10 8 / 92%);
+}
+
+.home-menu {
+  border-width: 2px;
+  background: rgb(13 10 8 / 96%);
+  box-shadow: var(--pixel-shadow);
+  backdrop-filter: none;
+}
+
+.home-menu-button {
+  border-right: 2px solid rgb(215 179 106 / 45%);
+  box-shadow: none;
+}
+
+.home-menu-button:last-child {
+  border-right: 0;
+}
+
+.home-menu-button:hover,
+.home-menu-button:focus-visible {
+  background: var(--demolished);
+  box-shadow: inset 0 -5px #63121b;
+}
+
+.archive-tabs {
+  border: 2px solid var(--soft-line);
+  background: rgb(13 10 8 / 98%);
+  backdrop-filter: none;
+}
+
+.archive-tab {
+  border-right: 2px solid var(--soft-line);
+  box-shadow: none;
+}
+
+.archive-tab.is-active {
+  color: var(--gold-bright);
+  box-shadow: inset 0 -4px var(--gold);
+}
+
+.archive-character-card,
+.archive-deck,
+.archive-card-entry,
+.archive-tile-entry,
+.about-content article {
+  border: 2px solid var(--soft-line);
+  background-color: var(--surface);
+  background-image: var(--pixel-grid);
+  background-size: 8px 8px;
+  box-shadow: var(--pixel-shadow-small);
+}
+
+.archive-card-tooltip {
+  border-width: 2px;
+  border-radius: 0;
+  background: #100d0a;
+  box-shadow: var(--pixel-shadow);
+}
+
+.turn-transition-panel {
+  border-color: var(--tutorial);
+  transform: translateY(8px);
+  transition: transform 180ms steps(5, end);
+}
+
+.turn-transition-layer.is-visible .turn-transition-panel {
+  transform: translateY(0);
+}
+
+.encounter-panel,
+.game-over-panel {
+  box-shadow:
+    7px 7px 0 #170d25,
+    var(--pixel-inset);
+}
+
+.card-draw-dialog {
+  transition: transform 240ms steps(6, end);
+}
+
+.drawn-card {
+  transition: transform 760ms steps(12, end);
+}
+
+.tutorial-panel {
+  background:
+    var(--pixel-grid),
+    rgb(24 19 15 / 99%);
+  background-size: 8px 8px;
+  box-shadow:
+    0 0 0 8px #050403,
+    0 0 0 11px var(--tutorial),
+    10px 10px 0 #050403;
+}
+
+@media (max-width: 1180px) {
+  .board-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .reyath-hud {
+    order: 3;
+    width: 100%;
+  }
+
+  .board-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .camera-follow-control {
+    min-width: 104px;
+  }
+}
+
 @media (max-width: 900px) {
   .home-title-lockup h1 {
     font-size: clamp(2.8rem, 10.5vw, 6rem);
@@ -2623,6 +3452,73 @@ body.is-resizing-panels * {
   .pre-game-header {
     grid-template-columns: 1fr;
     gap: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --inventory-panel-height: clamp(160px, 24vh, 220px);
+  }
+
+  .game-shell {
+    grid-template-rows:
+      auto
+      minmax(220px, 1fr)
+      auto
+      8px
+      var(--inventory-panel-height);
+  }
+
+  .deck-row {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-color: var(--gold) var(--surface);
+  }
+
+  .deck-card {
+    flex: 0 0 auto;
+  }
+
+  .board-toolbar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .board-controls {
+    justify-self: end;
+  }
+
+  .reyath-hud {
+    grid-column: 1 / -1;
+  }
+
+  .dice-section {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .dice-status {
+    width: 100%;
+  }
+
+  .inventory-grid {
+    grid-template-columns: repeat(4, minmax(250px, 78vw));
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+  }
+
+  .inventory-card {
+    scroll-snap-align: start;
+  }
+
+  .board-event-log {
+    width: calc(100% - 16px);
+    max-height: 66px;
+  }
+
+  .board-instructions {
+    display: none;
   }
 }
 
@@ -2706,4 +3602,234 @@ body.is-resizing-panels * {
   .card-flight {
     transition-duration: 1ms !important;
   }
+}
+
+/* Priority 6.6 final cascade: these rules intentionally come after every
+   legacy theme and responsive block so the pixel-fantasy system wins. */
+.home-background-placeholder::before {
+  background: none;
+}
+
+.board-toolbar,
+.dice-section,
+.inventory-card,
+.narrative-dialog,
+.game-setup-dialog,
+.tutorial-panel,
+.card-draw-dialog,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel,
+.archive-character-card,
+.archive-deck,
+.archive-card-entry,
+.archive-tile-entry,
+.about-content article,
+.ability-panel {
+  background-image: none;
+}
+
+.board-control,
+.roll-button,
+.finish-movement-button,
+.autoplay-toggle,
+.character-ability-button,
+.narrative-continue-button,
+.tutorial-continue-button,
+.start-game-button,
+.controller-type-toggle,
+.player-count-control button,
+.card-action-button,
+.encounter-roll-button,
+#restart-game,
+.home-menu-button,
+.archive-tab,
+.archive-deck,
+.pre-game-back,
+.ability-close-button,
+#ability-timing-action,
+.ability-action-button,
+.inventory-card,
+.turn-readout,
+.reyath-hud,
+.condition-chip,
+.card-draw-dialog,
+.tutorial-panel,
+.turn-transition-panel,
+.encounter-panel,
+.game-over-panel,
+.ability-panel {
+  border-radius: 0;
+  clip-path: var(--pixel-notch);
+}
+
+.inventory-card {
+  padding: clamp(5px, 0.55vw, 8px) 16px clamp(5px, 0.55vw, 8px)
+    clamp(5px, 0.55vw, 8px);
+  border: 2px solid #ffa800;
+  background-color: #3c2400;
+  box-shadow: 4px 4px 0 #160d00;
+  transition: none;
+}
+
+.inventory-card:hover {
+  border-color: #ffa800;
+  background-color: #3c2400;
+  box-shadow: 4px 4px 0 #160d00;
+  transform: none;
+}
+
+.inventory-card.is-active,
+.inventory-card.is-active:hover {
+  border-color: var(--player);
+  box-shadow:
+    4px 4px 0 rgb(56 232 224 / 30%),
+    inset 0 0 0 2px var(--player);
+}
+
+.inventory-interface {
+  padding: 4px;
+  border: 2px solid #ffa800;
+  background: #3c2400;
+}
+
+.character-slot,
+.stat-row,
+.inventory-card-slot,
+.perk-slot {
+  border: 2px solid #ffa800;
+  background: #ffd2a3;
+  color: #2b1800;
+}
+
+.inventory-card:hover .character-slot,
+.inventory-card:hover .stat-row,
+.inventory-card:hover .inventory-card-slot,
+.inventory-card:hover .perk-slot {
+  border-color: #ffa800;
+}
+
+.inventory-card.is-active .character-slot,
+.inventory-card.is-active .stat-row,
+.inventory-card.is-active .inventory-card-slot,
+.inventory-card.is-active .perk-slot {
+  border-color: var(--player);
+}
+
+.inventory-character-image {
+  width: min(86%, 54px);
+  height: min(86%, 54px);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.stat-point {
+  position: relative;
+  display: block;
+  width: min(100%, 34px);
+  max-height: 34px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: transparent;
+  clip-path: none;
+}
+
+.stat-point img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: brightness(0);
+  opacity: 0.68;
+}
+
+.health-point.is-filled img,
+.armor-point.is-filled img {
+  filter: none;
+  opacity: 1;
+}
+
+.card-slot-placeholder {
+  width: min(72%, 42px);
+  height: min(72%, 42px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0.72;
+}
+
+.perk-slot {
+  overflow: hidden;
+}
+
+.perk-slot img {
+  width: 135%;
+  height: 135%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transform: rotate(-45deg);
+}
+
+.perk-slot:not(.is-unlocked) img {
+  display: none;
+}
+
+.perk-slot.is-unlocked {
+  border-color: #ffa800;
+  background: #ffd2a3;
+  color: #2b1800;
+}
+
+.perk-slot .perk-fallback {
+  color: #3a2100;
+  transform: rotate(-45deg);
+}
+
+.notice-count {
+  display: none;
+}
+
+.notice-meter {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  right: 4px;
+  bottom: 10px;
+  display: grid;
+  width: 8px;
+  align-items: end;
+  overflow: visible;
+  border: 1px solid #ffcf3a;
+  background: #291b02;
+}
+
+.notice-meter__fill {
+  width: 100%;
+  height: var(--notice-level, 0%);
+  background: #ffd52f;
+  transition: height 220ms steps(5, end);
+}
+
+.notice-meter__icon {
+  position: absolute;
+  right: -7px;
+  bottom: -8px;
+  display: none;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.notice-meter.has-notice .notice-meter__icon {
+  display: block;
+}
+
+.notice-meter__value {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  color: #ffe884;
+  font-size: 0.45rem;
+  transform: translateX(-50%);
 }

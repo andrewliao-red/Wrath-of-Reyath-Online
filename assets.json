@@ -26,6 +26,25 @@
       "baseMovesPerTurn": 1,
       "movementStrategy": "balanced-intent",
       "demolitionDrawChance": 0.4,
+      "demolitionStrategy": {
+        "priorityLocationIds": [
+          13,
+          4,
+          12
+        ],
+        "priorityLocationNames": [
+          "Tiger Sugar",
+          "Yas Chicken",
+          "Starbucks"
+        ],
+        "postPriorityIntentBag": [
+          "ruin",
+          "ruin",
+          "ruin",
+          "hunt",
+          "hunt"
+        ]
+      },
       "antiCamping": {
         "intentBag": [
           "ruin",
@@ -77,6 +96,13 @@
           "playerSuccessChance": 0.5
         }
       ]
+    },
+    "characterAbilities": {
+      "damageBuffDrawMultiplier": 1.8,
+      "khaosTeleportCooldownRounds": 3,
+      "elfRangedRange": 3,
+      "harryHealingAmount": 1,
+      "knightBonusHealth": 2
     },
     "automation": {
       "thinkDelay": 420,
@@ -1675,7 +1701,7 @@
       },
       {
         "id": 4,
-        "name": "Location 04",
+        "name": "Yas Chicken",
         "texture": "location-04"
       },
       {
@@ -1715,12 +1741,12 @@
       },
       {
         "id": 12,
-        "name": "Location 12",
+        "name": "Starbucks",
         "texture": "location-12"
       },
       {
         "id": 13,
-        "name": "Location 13",
+        "name": "Tiger Sugar",
         "texture": "location-13"
       },
       {
@@ -1735,7 +1761,7 @@
       },
       {
         "id": 16,
-        "name": "Location 16",
+        "name": "The Hollow",
         "texture": "location-16"
       }
     ]
@@ -1745,6 +1771,13 @@
       "id": 1,
       "name": "Player 1",
       "characterName": "Baron Scorch",
+      "role": "Tank",
+      "abilityKit": "baron",
+      "inventoryIcon": "pictures-textures-assets/inventory/character-ui/baron-inventory.png",
+      "abilities": {
+        "damageBuffDrawMultiplier": 1.8,
+        "fireParticlesOnHit": true
+      },
       "sprite": "pictures-textures-assets/characters/baron-scorch-oc/BaronScorch.png",
       "startPosition": {
         "column": 0,
@@ -1755,6 +1788,14 @@
       "id": 2,
       "name": "Player 2",
       "characterName": "Harry Wizard",
+      "role": "Healer",
+      "abilityKit": "harry",
+      "inventoryIcon": "pictures-textures-assets/inventory/character-ui/wizard-inventory.png",
+      "abilities": {
+        "healAmount": 1,
+        "canTransferDeck01": true,
+        "canCounter": true
+      },
       "sprite": "pictures-textures-assets/characters/hari-wizard-oc/HarryWizard.png",
       "startPosition": {
         "column": 0,
@@ -1765,6 +1806,14 @@
       "id": 3,
       "name": "Player 3",
       "characterName": "Elf Archer",
+      "role": "Recon",
+      "abilityKit": "elf",
+      "inventoryIcon": "pictures-textures-assets/inventory/character-ui/archer-inventory.png",
+      "abilities": {
+        "rangedAttackRange": 3,
+        "startsWithStealth": true,
+        "foodPenaltyImmunity": ["trash-pizza", "pepper"]
+      },
       "sprite": "pictures-textures-assets/characters/elf-oc/Elf-Archer.png",
       "startPosition": {
         "column": 0,
@@ -1775,6 +1824,13 @@
       "id": 4,
       "name": "Player 4",
       "characterName": "Khaos Agent",
+      "role": "Scout",
+      "abilityKit": "khaos",
+      "inventoryIcon": "pictures-textures-assets/inventory/character-ui/khaos-inventory.png",
+      "abilities": {
+        "diagonalMovement": true,
+        "teleportCooldownRounds": 3
+      },
       "sprite": "pictures-textures-assets/characters/khaos-agent-oc/NoobSaibot.png",
       "startPosition": {
         "column": 0,
@@ -1785,6 +1841,16 @@
       "id": 5,
       "name": "Player 5",
       "characterName": "Jaune Knight",
+      "role": "Tank",
+      "abilityKit": "knight",
+      "inventoryIcon": "pictures-textures-assets/inventory/character-ui/knight-inventory.png",
+      "abilities": {
+        "startingMaxHealth": 6,
+        "maxHealth": 7,
+        "extraHeartChance": 0.5,
+        "damageBuffDrawMultiplier": 1.8,
+        "shieldBlock": true
+      },
       "sprite": "pictures-textures-assets/characters/knight-oc/JauneKnight.png",
       "scale": 1.2,
       "startPosition": {
