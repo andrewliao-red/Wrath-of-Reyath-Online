@@ -39,7 +39,7 @@
     ></div>
 
     <div class="home-title-lockup">
-      <p class="home-eyebrow">An online cooperative board game</p>
+      <p class="home-eyebrow">An online cooperative board game. Sorta.</p>
       <h1 id="home-title">
         <span>Wrath of Reyath</span>
         <strong>Online</strong>
@@ -60,6 +60,7 @@
         <span aria-hidden="true">04</span> About
       </button>
     </nav>
+    <p class="home-demo-notice">*THIS IS CURRENTLY A DEMO PROJECT. IT IS NOT COMPLETE.</p>
   </section>
 
   <section
@@ -112,7 +113,7 @@
           <h2>Card Decks</h2>
         </header>
         <p class="archive-instruction">
-          Every deck begins number-side up. Choose a deck to inspect every card inside it.
+          Every deck starts off number-side up. Choose a deck to inspect every card inside it.
         </p>
         <div class="archive-deck-grid" id="archive-decks"></div>
         <section class="archive-card-browser" id="archive-card-browser" aria-live="polite">
@@ -122,7 +123,7 @@
 
       <section class="archive-panel" data-archive-panel="locations" hidden>
         <header class="archive-panel-heading">
-          <p>Sixteen sites across the district</p>
+          <p>16 sites across the district</p>
           <h2>Location Tiles</h2>
         </header>
         <div class="archive-location-grid" id="archive-locations"></div>
@@ -156,34 +157,34 @@
 
     <div class="about-content">
       <article class="about-lead">
-        <p class="about-section-number">01 / What is it?</p>
-        <h2>A cooperative chase through Thayer Street</h2>
+        <p class="about-section-number">What is 'Wrath of Reyath?'</p>
+        <h2>A DnD-inspired RPG throughout Thayer Street</h2>
         <p>
-          Wrath of Reyath — Online is a digital board game in which one to four
-          characters work together against the Reyath, a roaming creature that
-          hunts activity, noise, and attention. Players draw cards, collect food
-          and armor, survive changing weather, cross the district, and confront
-          the Reyath before the board is demolished around them.
+          Wrath of Reyath - Online,  is a digital board game. You are fighting against the Reyath: a roaming spectral-like creature that
+          hunts activity, noise, and attention. Basically everything negative about Thayer, turned into a bad guy. 
+          Players draw cards, collect food + armor, survive changing weather, cross the district, and combat
+          the Reyath either before the board is demolished around them or the players themselves get cooked.
         </p>
       </article>
 
       <article>
-        <p class="about-section-number">02 / Origins and background</p>
-        <h2>Everyday Providence becomes the game board</h2>
+        <p class="about-section-number">'Behind the Scenes' Thingy</p>
+        <h2>Providence becomes the game board</h2>
         <p>
-          The project transforms Thayer Street into a fast, unpredictable fantasy
+          The project turns Thayer Street into a fantasy
           setting. Restaurants, stores, traffic, crowds, noise, and weather are not
           decoration: they become resources, hazards, movement rules, and reasons
-          a character may survive or fall. The familiar street is reimagined as a
-          place where the environment can be as dangerous as the monster.
+          a character may survive or die. The familiar street is reimagined as a
+          place where the environment can be as dangerous as the monster. 
+          In fact, in the game, you are likely to get more damage from Thayer itself than the Reyath entity.
         </p>
       </article>
 
       <article>
-        <p class="about-section-number">03 / The physical game</p>
+        <p class="about-section-number">The physical game</p>
         <h2>Built first as a tabletop prototype</h2>
         <p>
-          Wrath of Reyath began as a physical board game made from location tiles,
+          Wrath of Reyath started off as a physical board game made from location tiles,
           a central weather road, six card decks, player inventories, character
           pieces, and dice. Its original rules established the cooperative turn
           structure, card-driven movement, environmental conditions, and the
@@ -192,14 +193,14 @@
       </article>
 
       <article>
-        <p class="about-section-number">04 / Why take it online?</p>
+        <p class="about-section-number">Why take it online?</p>
         <h2>Making the imagined action visible</h2>
         <p>
           The online version preserves the tabletop foundation while adding what
           the physical version could only suggest: a navigable 3D board, animated
           sprites, automatic rule tracking, card reveals, visual effects, bots,
-          autoplay, combat sequences, and guided onboarding. The goal is not merely
-          to reproduce the board, but to turn its implied fantasy into a readable,
+          autoplay, combat sequences, and guided onboarding. The goal is not just
+          to reproduce the board, but to turn its implied fantasy into more of an,
           animated experience.
         </p>
       </article>
@@ -215,7 +216,7 @@
       aria-describedby="narrative-summary"
     >
       <header class="narrative-header">
-        <p class="narrative-kicker">Welcome to Thayer Street</p>
+        <p class="narrative-kicker">Welcome to Thayer-ville. So original.</p>
         <h1 id="narrative-title">Wrath of Reyath</h1>
         <p id="narrative-summary">
           Thayer Street is a crowded Providence district of shops, restaurants,
@@ -232,7 +233,7 @@
       </div>
 
       <div class="narrative-outcomes" aria-label="Victory and defeat conditions">
-        <p><strong>GOAL:</strong> Defeat the Reyath before the district falls.</p>
+        <h3 class="reyath-goal"><strong>GOAL:</strong> KILL THE REYATH. Like seriously, I don't know how to make this any clearer.</h3>
       </div>
 
       <button class="narrative-continue-button" id="narrative-continue" data-button-art="startgame" title="Continue to player setup" type="button">
@@ -258,9 +259,9 @@
       </header>
 
       <div class="player-count-control" aria-label="Number of players">
-        <button id="player-count-decrease" type="button" aria-label="Remove one player">−</button>
+        <button id="player-count-decrease" data-button-art="subtract" type="button" aria-label="Remove one player">−</button>
         <output id="player-count-output" aria-live="polite">4 players</output>
-        <button id="player-count-increase" type="button" aria-label="Add one player">+</button>
+        <button id="player-count-increase" data-button-art="add" type="button" aria-label="Add one player">+</button>
       </div>
 
       <div
@@ -457,6 +458,7 @@
       <button
         class="tutorial-continue-button"
         id="tutorial-continue"
+        data-button-art="continue-tutorial"
         type="button"
       >
         Continue tutorial
@@ -521,8 +523,6 @@
           </div>
         </div>
       </div>
-
-      <p class="card-probability" id="card-probability"></p>
 
       <div class="card-draw-actions" id="card-draw-actions" hidden>
         <button class="card-action-button" id="store-card" type="button">

@@ -1,0 +1,93 @@
+/* Patch 6.91. Loaded automatically after the existing theme by script.js. */
+.archive-deck > span {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+#ability-content .shadow-gate-map {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 8px);
+}
+.shadow-gate-map .ability-action-button {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px;
+  clip-path: none;
+  text-align: center;
+  line-height: 1.15;
+}
+.shadow-gate-map small { font: 0.83rem/1.1 var(--font, sans-serif); overflow-wrap: anywhere; }
+.shadow-gate-map .is-road { background: #163547; border-color: #4a91c8; }
+.shadow-gate-map [aria-current="location"] { opacity: 1; color: #38e8e0; border-color: currentColor; }
+#ability-content .ability-with-portrait {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  padding-inline: 12px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
+    calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.ability-portrait { flex: 0 0 30px; width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+
+/* An inset ring stays visible INSIDE clipped polygon buttons. The Continue
+   PNG retains its close-fitting ring instead of lighting its transparent edge. */
+:is(button, .deck-card).tutorial-target,
+#tutorial-continue[data-art-ready].tutorial-target {
+  --guide-inset: 2px;
+  position: relative;
+  isolation: isolate;
+}
+#tutorial-continue[data-art-ready].tutorial-target { --guide-inset: 18% 6%; }
+:is(button, .deck-card).tutorial-target::after,
+#tutorial-continue[data-art-ready].tutorial-target::after {
+  content: "" !important;
+  display: block;
+  position: absolute;
+  inset: var(--guide-inset);
+  z-index: 2;
+  pointer-events: none;
+  background: transparent;
+  border: 2px solid #ffed4a;
+  box-shadow: inset 0 0 7px #ffed4a, 0 0 5px #ffed4a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, .deck-card).tutorial-target::after,
+  #tutorial-continue[data-art-ready].tutorial-target::after {
+    animation: reyath-guide-ring 1.15s ease-in-out infinite alternate;
+  }
+}
+@keyframes reyath-guide-ring {
+  from { box-shadow: inset 0 0 4px #ffed4a, 0 0 3px #ffed4a; }
+  to   { box-shadow: inset 0 0 11px 2px #ffed4a, 0 0 10px #ffed4a; }
+}
+.tutorial-move-hints { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.tutorial-move-hints[hidden], .tutorial-move-key[hidden] { display: none; }
+.tutorial-move-key {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 3px;
+  clip-path: none;
+  border: 2px solid #ffed4a;
+  background: #241809;
+  color: #ffed4a;
+  box-shadow: 2px 2px 0 #080500;
+  font: bold 19px/1 monospace;
+}
+.tutorial-move-key:focus-visible, .tutorial-move-key:hover { background: #ffed4a; color: #241809; }

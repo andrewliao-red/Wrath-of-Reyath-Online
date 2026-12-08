@@ -3,11 +3,23 @@
    older responsive/theme rules. */
 
 :root {
-  /* Continue adjusting these four values by eye. */
+  /* Heart artwork, distance between heart centers, and extra space between slots.
+     cqh here is relative to the HP track height (75cqh = 3/4 of that height). */
   --heart-icon-size: 100px;
+  --heart-art-scale: 3;
+  --heart-slot-width: 75cqh;
+  --heart-gap: 32px;
   --armor-icon-size: 35px;
   --perk-slot-size: 30px;
   --perk-icon-scale: 2.125;
+}
+
+/* Only inventory panels and their card slots get square corners.
+   Leave the active player's outline and the diamond perk slots intact. */
+.inventory-card,
+.inventory-card-slot {
+  clip-path: none;
+  border-radius: 0;
 }
 
 .stat-point.health-point,
@@ -83,9 +95,31 @@
   aspect-ratio: 1;
 }
 
+.health-row .stat-track {
+  container-type: size;
+  justify-content: center;
+  gap: var(--heart-gap);
+}
+
 .stat-point.health-point {
-  flex: 0 1 var(--heart-icon-size);
-  width: var(--heart-icon-size);
+  flex: 0 1 min(var(--heart-icon-size), var(--heart-slot-width));
+  height: 100%;
+  max-height: none;
+  width: auto;
+  aspect-ratio: auto;
+}
+
+/* Magnify the drawing inside the padded PNG, not the space allotted to it.
+   Shrinking the slots also fits the Knight's seven hearts in a single row. */
+.stat-point.health-point img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Use the same 2px inset as the original point before multiplying by 3. */
+  width: max(0px, min(var(--heart-icon-size), calc(100cqh - 2px), 133.333%));
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(var(--heart-art-scale));
 }
 
 .stat-point.armor-point {
@@ -113,4 +147,137 @@
   border-color: #ffa800;
   background: #3c2400;
   color: #fff4df;
+}
+
+/* ARCHIVE TAB CONTROLS — only Characters, Cards, Locations and Weather/Road.
+   Scales multiply the existing Archive button size: 1 = current, 1.25 = +25%.
+   The gap applies to all tabs; optional margins add space before/after just one. */
+.archive-tabs {
+  --tab-column-gap: clamp(8px, 2vw, 18px);
+  --tab-row-gap: 5px;
+  gap: var(--tab-row-gap) var(--tab-column-gap);
+}
+.archive-tabs [data-archive-tab="characters"] { --tab-scale: 1.1; --tab-before: 0px; --tab-after: 0px; }
+.archive-tabs [data-archive-tab="cards"]      { --tab-scale: 1.1; --tab-before: 0px; --tab-after: 0px; }
+.archive-tabs [data-archive-tab="locations"]  { --tab-scale: 1.1; --tab-before: 0px; --tab-after: 0px; }
+.archive-tabs [data-archive-tab="weather"]    { --tab-scale: 1.1; --tab-before: 0px; --tab-after: 0px; }
+
+.archive-tabs > .archive-tab {
+  --button-scale: calc(var(--archive-button-scale) * var(--tab-scale));
+  margin-inline: var(--tab-before) var(--tab-after);
+  max-width: max(0px, calc(100% - var(--tab-before) - var(--tab-after)));
+}
+
+/* Priority 6.7 — setup, tutorial, and homepage. */
+#tutorial-hint,
+.narrative-outcomes p {
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+#tutorial-hint { color: #ffed4a; }
+.narrative-outcomes p { color: var(--health); grid-column: 1 / -1; }
+
+.character-selection-role {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.character-selection-card select {
+  --arrow-inset: 14px;
+  appearance: none;
+  padding-inline-end: calc(var(--arrow-inset) + 20px);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath fill='%23f5efe2' d='M0 0h2v2h2v2h2V2h2V0h2v2H8v2H6v2H4V4H2V2H0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--arrow-inset) center;
+  background-size: 10px 6px;
+}
+@media (forced-colors: active) {
+  .character-selection-card select { appearance: auto; background-image: none; }
+}
+
+.player-count-control[hidden],
+#tutorial-continue[hidden] { display: none; }
+
+/* Unloaded/missing PNGs leave the original text and controls intact. */
+@media (forced-colors: none) {
+  .player-count-control button { --button-scale: 1; --base-h: 44px; }
+  #game-setup-layer .player-count-control button[data-art-ready] {
+    width: 66px;
+    height: 66px;
+  }
+  #player-count-output[data-art-ready] {
+    width: clamp(88px, 35vw, 150px);
+    height: 66px;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    color: transparent;
+    font-size: 0;
+    background: transparent var(--art-idle) center / contain no-repeat;
+    image-rendering: pixelated;
+  }
+  #tutorial-continue[data-art-ready] {
+    width: min(100%, 500px);
+    min-height: 10px;
+    justify-self: start;
+  }
+  #tutorial-continue[data-art-ready]:is(:focus-visible, :active, [data-key-held]) {
+    background-image: var(--art-hover, var(--art-idle));
+  }
+  @media (hover: hover) {
+    #tutorial-continue[data-art-ready]:hover {
+      background-image: var(--art-hover, var(--art-idle));
+    }
+  }
+}
+
+/* A separate footer row keeps the notice clear of the menu when buttons wrap. */
+#pre-game-home { grid-template-rows: minmax(min-content, 1fr) auto auto; }
+.home-demo-notice {
+  justify-self: end;
+  margin: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+  background: #16100c;
+  color: #fff4df;
+  text-align: right;
+  font: 0.875rem / 1.4 var(--font-ui);
+}
+
+
+@media (forced-colors: none) {
+  #tutorial-continue[data-art-ready].tutorial-target {
+    position: relative;
+    outline: none !important;
+    box-shadow: none !important;
+    animation: none;
+  }
+
+  #tutorial-continue[data-art-ready].tutorial-target::after {
+    content: "";
+    position: absolute;
+    inset: 18% 6%; /* top/bottom | left/right */
+    pointer-events: none;
+    border: 2px solid #ffed4a;
+    box-shadow: 0 0 5px #ffed4a;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #tutorial-continue[data-art-ready].tutorial-target::after {
+      animation: tutorial-button-glow 1.15s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes tutorial-button-glow {
+  from { box-shadow: 0 0 4px #ffed4a; }
+  to   { box-shadow: 0 0 9px 2px #ffed4a; }
+}
+
+.reyath-goal {
+  color: #ff0019;
+  font-size: 1.75rem;
+  line-height: 1.1;
 }

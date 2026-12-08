@@ -3962,3 +3962,106 @@ canvas,
 .archive-tabs {
   --archive-button-scale: 1.5;
 }
+
+/* ABOUT ARTICLE — scoped here so the Archive, tutorial and game keep their themes. */
+#about-page {
+  /* Replace a single url() with your own artwork. Paths are relative to style.css. */
+  --about-chase-image: url("pictures-textures-assets/ui/about/full-layout.jpg");
+  --about-street-image: url("pictures-textures-assets/ui/about/closeup2.jpg");
+  --about-tabletop-image: url("pictures-textures-assets/ui/about/characterpieces.jpg");
+  --about-online-image: url("pictures-textures-assets/ui/about/box-bottom.jpg");
+  --reading-width: 38rem;
+  --page-gutter: clamp(16px, 4vw, 64px);
+  --column-gap: clamp(20px, 3vw, 48px);
+  --article-columns: minmax(0, 1fr) minmax(0, var(--reading-width)) minmax(0, 1fr);
+  background: var(--background);
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+
+#about-page :is(.pre-game-header, .about-content) {
+  width: min(calc(100% - 2 * var(--page-gutter)), 80rem);
+  margin-inline: auto;
+}
+#about-page .pre-game-header {
+  grid-template-columns: var(--article-columns);
+  align-items: end;
+  gap: var(--column-gap);
+  padding-block: clamp(28px, 6vh, 80px) 24px;
+  border-bottom: 2px solid var(--gold);
+}
+#about-page .pre-game-header h1 {
+  font-size: clamp(3rem, 6vw, 6rem);
+  margin: 0.2em 0 0;
+}
+#about-page .about-content {
+  display: block;
+  padding: 0 0 clamp(40px, 8vh, 100px);
+  background: none;
+}
+#about-page .about-content article {
+  --art-column: 3;
+  display: grid;
+  grid-template-columns: var(--article-columns);
+  grid-template-rows: auto auto auto;
+  gap: 0 var(--column-gap);
+  min-height: 0;
+  padding: clamp(36px, 5vw, 76px) 0;
+  border: none;
+  border-bottom: 1px solid var(--soft-line);
+  box-shadow: none;
+  background: none;
+}
+#about-page article:nth-child(even) { --art-column: 1; }
+#about-page article:nth-child(1) { --art: var(--about-chase-image); }
+#about-page article:nth-child(2) { --art: var(--about-street-image); }
+#about-page article:nth-child(3) { --art: var(--about-tabletop-image); }
+#about-page article:nth-child(4) { --art: var(--about-online-image); }
+#about-page article > * { grid-column: 2; min-width: 0; }
+#about-page article .about-section-number {
+  grid-row: 1;
+  font: 0.8125rem/1.5 var(--font-ui);
+  letter-spacing: 0.09em;
+}
+#about-page article h2 {
+  grid-row: 2;
+  font-size: clamp(2rem, 3.2vw, 3.25rem);
+  line-height: 1.04;
+  text-transform: none;
+  margin-block: 0.2em 0.35em;
+}
+#about-page article > p:last-child {
+  grid-row: 3;
+  max-width: 62ch;
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+  line-height: 1.65;
+  color: var(--text);
+}
+/* Decorative image plates reserve their space before the artwork loads. */
+#about-page article::before {
+  content: "";
+  grid-column: var(--art-column);
+  grid-row: 1 / 4;
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--soft-line);
+  background: var(--surface) var(--art) center / cover no-repeat;
+}
+@media (max-width: 62rem) {
+  #about-page {
+    --article-columns: minmax(0, 1fr) minmax(0, 2.7fr);
+  }
+  #about-page .about-content article { --art-column: 1; }
+}
+@media (max-width: 44rem) {
+  #about-page .pre-game-header { grid-template-columns: 1fr; gap: 24px; }
+  #about-page .about-content article { grid-template-columns: minmax(0, 1fr); }
+  #about-page article > * { grid-column: 1; }
+  #about-page article::before {
+    grid-column: 1;
+    grid-row: 4;
+    max-width: 26rem;
+    margin-block-start: 1.25rem;
+  }
+}

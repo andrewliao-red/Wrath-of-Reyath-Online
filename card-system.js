@@ -1,6 +1,7 @@
 // =====================================================
 // WRATH OF REYATH — DICE-TO-CARD SYSTEM
 // =====================================================
+import { gameAudio } from "./game-audio.js";
 
 const cardLayer = document.querySelector("#card-draw-layer");
 const cardDialog = document.querySelector(".card-draw-dialog");
@@ -12,7 +13,6 @@ const cardFrontFallback = document.querySelector("#card-front-fallback");
 const cardKicker = document.querySelector("#card-draw-kicker");
 const cardTitle = document.querySelector("#card-draw-title");
 const cardDescription = document.querySelector("#card-draw-description");
-const cardProbability = document.querySelector("#card-probability");
 const cardActions = document.querySelector("#card-draw-actions");
 const cardResolution = document.querySelector("#card-resolution");
 const storeCardButton = document.querySelector("#store-card");
@@ -1057,9 +1057,11 @@ function setImageWithFallback(image, fallback, src, fallbackText) {
 
 function openCardDraw() {
   const { deck, card } = pendingDraw;
+  const newCue = { "strong-winds": "strongWind", "thunder-storm": "thunder",
+    thunderbolt: "thunder", shriek: "shriek" }[card.id];
+  if (newCue) gameAudio.prepare(newCue);
   const player = cardGameState.players.get(pendingDraw.playerId);
   const isReyathTurn = pendingDraw.actor === "reyath";
-  const probability = pendingDraw.probability * 100;
 
   previousFocus = document.activeElement;
   rollButton.disabled = true;
@@ -1081,8 +1083,6 @@ function openCardDraw() {
     : `${player.name} drew from Deck ${deck.code}`;
   cardDescription.textContent =
     "The number side is turning over to reveal your card.";
-  cardProbability.textContent =
-    `Draw chance: ${probability.toFixed(2)}%`;
 
   setImageWithFallback(
     cardBackImage,
@@ -1106,6 +1106,7 @@ function openCardDraw() {
     if (!pendingDraw) return;
 
     drawnCard.classList.add("is-revealed");
+    gameAudio.effect("flip");
     cardTitle.textContent = card.name;
 
     const resolvesAutomatically =
@@ -1118,9 +1119,6 @@ function openCardDraw() {
         ? `${card.name} is an Unluckiness card. Its effects resolve automatically and it cannot be stored.`
         : `${card.name} resolves automatically and cannot be stored.`;
       cardActions.hidden = true;
-
-      cardResolution.textContent =
-        "Its effects will resolve 0.5 seconds after this card closes.";
 
       window.setTimeout(() => {
         closeCardDraw("", {
@@ -1306,7 +1304,7 @@ function storePendingCard() {
   storeCardButton.disabled = true;
   useCardButton.disabled = true;
   cardResolution.textContent =
-    `${card.name} is moving into ${player.name}'s inventory. Its movement effect will resolve after the lightbox closes.`;
+    `${card.name} is moving into ${player.name}'s inventory.`;
 
   animateCardToInventory(deck, card, targetSlot, () => {
     window.dispatchEvent(
@@ -1404,11 +1402,17 @@ function changeHealth(player, amount) {
   return -(absorbed + damage);
 }
 
+function rollCardDie() {
+  gameAudio.effect("dice");
+  return Math.floor(Math.random() * 6) + 1;
+}
+
 function resolveHearingDamage(effect) {
   const messages = [];
 
   getEffectTargets(effect).forEach((player) => {
-    const defenseRoll = Math.floor(Math.random() * 6) + 1;
+    const defenseRoll = rollCardDie();
+    gameAudio.effect(defenseRoll >= 4 ? "win" : "lose");
 
     if (defenseRoll >= 4) {
       messages.push(
@@ -1545,7 +1549,12 @@ function applyCardEffects(deck, card, options = {}) {
                 `${player.name} gained an Extra Heart and can now reach ${player.maxHealth} HP.`
               );
             }
+            const before = player.health + player.armor;
             changeHealth(player, Number(effect.amount) || 0);
+            if (card.id === "thunder-storm" && player.health + player.armor < before) {
+              gameAudio.effect("thunder");
+              window.dispatchEvent(new CustomEvent("wrath:storm-impact", { detail: { playerId: player.id } }));
+            }
           } else {
             player.armor = clamp(
               player.armor + (Number(effect.amount) || 0),
@@ -1614,7 +1623,7 @@ function applyCardEffects(deck, card, options = {}) {
         break;
 
       case "bonus-roll-movement": {
-        const roll = Math.floor(Math.random() * 6) + 1;
+        const roll = rollCardDie();
         const successRolls = (effect.successRolls ?? []).map(Number);
         const player = getActivePlayerState();
 
@@ -1845,8 +1854,7 @@ function usePendingCard() {
 
   storeCardButton.disabled = true;
   useCardButton.disabled = true;
-  cardResolution.textContent =
-    "Card selected. Its effects will resolve 0.5 seconds after this lightbox closes.";
+  cardResolution.textContent = `Using ${card.name}.`;
 
   window.setTimeout(() => {
     useCardButton.disabled = false;
@@ -2242,11 +2250,12 @@ window.addEventListener("wrath:reyath-attack-resolution", (event) => {
     const defenseRoll = manualResult
       ? Number(manualResult.roll)
       : dodgeThreshold > 0
-        ? Math.floor(Math.random() * 6) + 1
+        ? rollCardDie()
         : null;
     let attackDodged = manualResult
       ? Boolean(manualResult.dodged)
       : defenseRoll !== null && defenseRoll >= dodgeThreshold;
+    if (!manualResult && defenseRoll !== null) gameAudio.effect(attackDodged ? "win" : "lose");
     let resolvedDamage = manualResult
       ? Math.max(0, Number(manualResult.damage) || 0)
       : attackDodged
@@ -2444,6 +2453,7 @@ window.addEventListener("wrath:encounter-card-evaluate", (event) => {
   );
   event.detail.damage = profile.damage;
   event.detail.damageType = profile.damageType;
+  event.detail.attack = getCardEffects(deck, event.detail.card).find(effect => effect.type === "reyath-attack");
   event.detail.image = getCardImage(deck, event.detail.card);
   event.detail.handled = true;
 });
@@ -2455,8 +2465,10 @@ window.addEventListener("wrath:encounter-card-request", (event) => {
 
   const draw = drawRandomCard(deck);
   const profile = getEncounterDamageProfile(deck, draw.card);
+  if (draw.card.id === "shriek") gameAudio.prepare("shriek");
   event.detail.deck = deck;
   event.detail.card = draw.card;
+  event.detail.attack = getCardEffects(deck, draw.card).find(effect => effect.type === "reyath-attack");
   event.detail.damage = profile.damage;
   event.detail.damageType = profile.damageType;
   event.detail.image = getCardImage(deck, draw.card);

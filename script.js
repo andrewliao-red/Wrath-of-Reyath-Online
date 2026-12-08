@@ -1,5 +1,12 @@
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
+import { gameAudio, ARCHIVE_TRANSITION_LEAD_MS } from "./game-audio.js";
+
+// Keep this patch after the project's existing theme and artist-tuned CSS.
+const patchStyles = document.createElement("link");
+patchStyles.rel = "stylesheet";
+patchStyles.href = new URL("./priority-6-91.css", import.meta.url).href;
+document.head.append(patchStyles);
 
 // =====================================================
 // ELEMENT SELECTION
@@ -299,9 +306,21 @@ const archiveAnimationTimers = new Set();
 const buttonArtFiles = new Map();
 const boundButtonArt = new WeakMap();
 
-function loadButtonArt(key, state) {
-  const stem = key === "about" && state === "pressed" ? "aboutbutton" : key;
-  const path = `pictures-textures-assets/ui/buttons/${state}/${stem}-${state}.png`;
+// First use the spellings in the artwork folder; also accept the shorter
+// ui/player-select path and the alternate add-pressed filename.
+const playerSelectArt = {
+  add: { idle: ["add-idle.png"], pressed: ["add-pressed-1.png", "add-pressed.png"] },
+  subtract: { idle: ["subtract-idle.png"], pressed: ["subtract-pressed.png"] },
+  "continue-tutorial": {
+    idle: ["startdattutorial-buttonidle.png"], hover: ["startdattutorial-buttonhover.png"]
+  },
+  "count-1": { idle: ["1player-buttonidle.png"] },
+  "count-2": { idle: ["2players-buttonidle.png"] },
+  "count-3": { idle: ["3players-buttonidle.png"] },
+  "count-4": { idle: ["4players-buttonidle.png"] }
+};
+
+function loadArtFile(path) {
   if (!buttonArtFiles.has(path)) {
     buttonArtFiles.set(path, new Promise((resolve) => {
       const image = new Image();
@@ -316,13 +335,30 @@ function loadButtonArt(key, state) {
   return buttonArtFiles.get(path);
 }
 
+async function loadButtonArt(key, state) {
+  if (Object.hasOwn(playerSelectArt, key)) {
+    for (const dir of ["ui/buttons/player-select", "ui/player-select"]) {
+      for (const file of playerSelectArt[key][state]) {
+        const art = await loadArtFile(`pictures-textures-assets/${dir}/${file}`);
+        if (art) return art;
+      }
+    }
+    return null;
+  }
+  const stem = key === "about" && state === "pressed" ? "aboutbutton" : key;
+  return loadArtFile(`pictures-textures-assets/ui/buttons/${state}/${stem}-${state}.png`);
+}
+
 function setButtonArt(button, key) {
   if (boundButtonArt.get(button) === key) return;
   boundButtonArt.set(button, key);
   button.dataset.buttonArt = key;
   button.removeAttribute("data-art-ready");
   button.style.removeProperty("--art-pressed");
-  for (const state of ["idle", "pressed"]) {
+  button.style.removeProperty("--art-hover");
+  const states = Object.hasOwn(playerSelectArt, key)
+    ? Object.keys(playerSelectArt[key]) : ["idle", "pressed"];
+  for (const state of states) {
     loadButtonArt(key, state).then((art) => {
       // The setup button can switch between match and tutorial while loading.
       if (!art || boundButtonArt.get(button) !== key) return;
@@ -336,6 +372,7 @@ function setButtonArt(button, key) {
 }
 
 function setPreGamePage(pageName = "home") {
+  cancelArchiveTransition();
   const pages = {
     home: preGameHome,
     archive: archivePage,
@@ -348,6 +385,7 @@ function setPreGamePage(pageName = "home") {
 
   const nextPage = pages[pageName] ?? preGameHome;
   if (!nextPage) return;
+  if (pageName === "archive") gameAudio.prepare("transition", "flip");
 
   nextPage.hidden = false;
   nextPage.scrollTop = 0;
@@ -417,6 +455,38 @@ function configureSetupExperience() {
       : "Start game";
     setButtonArt(startGameButton, tutorialRequested ? "tutorial" : "startgame");
   }
+}
+
+let archiveTimer = null, pendingArchiveTab = null;
+function cancelArchiveTransition() {
+  window.clearTimeout(archiveTimer);
+  archiveTimer = null;
+  pendingArchiveTab = null;
+  gameAudio.stop("transition");
+}
+
+function requestArchiveTab(tab) {
+  const name = tab.dataset.archiveTab;
+  if (name === pendingArchiveTab) return;
+  cancelArchiveTransition();
+  if (tab.getAttribute("aria-pressed") === "true") return;
+  if (!gameAudio.enabled) { setArchiveTab(name); return; }
+  pendingArchiveTab = name;
+  let started = false;
+  const commit = () => {
+    if (!started) gameAudio.stop("transition");
+    pendingArchiveTab = null;
+    archiveTimer = null;
+    if (!archivePage.hidden) setArchiveTab(name);
+  };
+  // Even a missing/blocked file must never strand the user on a tab.
+  archiveTimer = window.setTimeout(commit, ARCHIVE_TRANSITION_LEAD_MS);
+  gameAudio.effect("transition", () => {
+    if (pendingArchiveTab !== name) return;
+    started = true;
+    window.clearTimeout(archiveTimer);
+    archiveTimer = window.setTimeout(commit, ARCHIVE_TRANSITION_LEAD_MS);
+  });
 }
 
 function setArchiveTab(tabName = "characters") {
@@ -612,6 +682,9 @@ function getArchiveDeckAccent(deckNumber) {
 
 function renderArchiveDeckCards(deck, data) {
   if (!archiveCardBrowser) return;
+  if (archiveDecks?.querySelector(".archive-deck.is-active")?.dataset.deckId !== deck.id) {
+    gameAudio.effect("flip");
+  }
 
   archiveDecks?.querySelectorAll(".archive-deck").forEach((button) => {
     button.classList.toggle(
@@ -1025,8 +1098,6 @@ const defeatedPlayerIds = new Set();
 const reducedMotionQuery = window.matchMedia(
   "(prefers-reduced-motion: reduce)"
 );
-let soundEnabled = false;
-let audioContext = null;
 let abilityTimingAnimationFrame = 0;
 let abilityTimingStartedAt = 0;
 let abilityTimingResolver = null;
@@ -1151,6 +1222,9 @@ let playerPosition = {
 };
 
 const playerSprites = new Map();
+const playerGainEffects = new Map();
+const gainIcons = new Map();
+let gainHaloMap = null;
 const playerPositions = new Map();
 const playerMovementBudgets = new Map();
 
@@ -2268,6 +2342,561 @@ function createReyathSprite(reyathData = {}) {
   boardGroup.add(reyathMagicCircleSprite, reyathSprite);
 }
 
+
+// =====================================================
+// PRIORITY PATCH 6.91 — CUBICAL FIRE + DEBRIS
+// =====================================================
+
+const DESTROYED_TILE_FX = {
+
+  // FIRE SETTINGS
+  fireCount: 60,
+  fireMinSize: 0.10,
+  fireMaxSize: 0.60,
+
+  fireMinHeight: 0.45,
+  fireMaxHeight: 2.00,
+
+  fireMinDuration: 0.65,
+  fireMaxDuration: 1.45,
+
+  fireSpreadX: 1.25,
+  fireSpreadZ: 0.80,
+
+  fireSpeed: 1.0,
+
+  fireColors: [
+    "#ff2600",
+    "#ff4500",
+    "#ff7900",
+    "#ffae00",
+    "#ffe34d"
+  ],
+
+  // DEBRIS SETTINGS
+  debrisCount: 44,
+
+  debrisMinSize: 0.12,
+  debrisMaxSize: 0.34,
+
+  debrisSpreadX: TILE_WIDTH * 0.42,
+  debrisSpreadZ: TILE_DEPTH * 0.42,
+
+  debrisColors: [
+
+    // Broken stone
+    "#777777",
+    "#555555",
+    "#999999",
+
+    // Broken wood
+    "#59402b",
+    "#85603d",
+    "#a17b50",
+
+    // Broken walls
+    "#9b9287",
+    "#6f6860",
+    "#494541"
+
+  ]
+
+};
+
+const destroyedTileEffects = new Map();
+
+const destroyedFXDummy = new THREE.Object3D();
+
+const destroyedFXColor = new THREE.Color();
+
+
+// -----------------------------------------------------
+// RANDOM NUMBER HELPER
+// -----------------------------------------------------
+
+function destroyedFXRandom(min, max) {
+
+  return min + Math.random() * (max - min);
+
+}
+
+
+// -----------------------------------------------------
+// SHARED CUBE GEOMETRY
+// -----------------------------------------------------
+
+const destroyedFXGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+const destroyedFXNormals =
+  destroyedFXGeometry.attributes.normal;
+
+const destroyedFXVertexColors = [];
+
+
+// Give individual cube faces different brightness
+// levels so the particles visibly retain their 3D shape.
+
+for (let i = 0; i < destroyedFXNormals.count; i++) {
+
+  const nx = destroyedFXNormals.getX(i);
+  const ny = destroyedFXNormals.getY(i);
+  const nz = destroyedFXNormals.getZ(i);
+
+  let shade = 0.85;
+
+  if (ny > 0.5) {
+
+    shade = 1.0;
+
+  } else if (ny < -0.5) {
+
+    shade = 0.45;
+
+  } else if (nx > 0.5 || nz < -0.5) {
+
+    shade = 0.65;
+
+  }
+
+  destroyedFXVertexColors.push(
+    shade,
+    shade,
+    shade
+  );
+
+}
+
+destroyedFXGeometry.setAttribute(
+  "color",
+  new THREE.Float32BufferAttribute(
+    destroyedFXVertexColors,
+    3
+  )
+);
+
+
+// -----------------------------------------------------
+// PARTICLE MATERIALS
+// -----------------------------------------------------
+
+const destroyedFireMaterial =
+  new THREE.MeshBasicMaterial({
+
+    color: 0xffffff,
+    vertexColors: true,
+    toneMapped: false
+
+  });
+
+
+const destroyedDebrisMaterial =
+  new THREE.MeshStandardMaterial({
+
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.95,
+    metalness: 0.0
+
+  });
+
+
+// -----------------------------------------------------
+// CREATE DESTROYED TILE EFFECT
+// -----------------------------------------------------
+
+function createDestroyedTileEffect(tile) {
+
+  if (!tile || !boardGroup) return;
+
+  const locationId = tile.userData.locationId;
+
+  if (destroyedTileEffects.has(locationId)) return;
+
+  const config = DESTROYED_TILE_FX;
+
+  const effectGroup = new THREE.Group();
+
+  effectGroup.name = `Destroyed Location FX ${locationId}`;
+
+  // Position the effect directly on top of the tile.
+
+  effectGroup.position.copy(tile.position);
+
+  effectGroup.position.y += TILE_HEIGHT / 2 + 0.015;
+
+
+  // ---------------------------------------------------
+  // FIRE INSTANCED MESH
+  // ---------------------------------------------------
+
+  const fireMesh = new THREE.InstancedMesh(
+
+    destroyedFXGeometry,
+    destroyedFireMaterial,
+    config.fireCount
+
+  );
+
+  fireMesh.name = "Cubical Fire";
+
+  fireMesh.instanceMatrix.setUsage(
+    THREE.DynamicDrawUsage
+  );
+
+  fireMesh.frustumCulled = false;
+
+  fireMesh.castShadow = false;
+  fireMesh.receiveShadow = false;
+
+  const fireParticles = [];
+
+
+  // Generate individual fire particle properties.
+
+  for (let i = 0; i < config.fireCount; i++) {
+
+    const particle = {
+
+      x: destroyedFXRandom(
+        -config.fireSpreadX,
+        config.fireSpreadX
+      ),
+
+      z: destroyedFXRandom(
+        -config.fireSpreadZ,
+        config.fireSpreadZ
+      ),
+
+      size: destroyedFXRandom(
+        config.fireMinSize,
+        config.fireMaxSize
+      ),
+
+      height: destroyedFXRandom(
+        config.fireMinHeight,
+        config.fireMaxHeight
+      ),
+
+      duration: destroyedFXRandom(
+        config.fireMinDuration,
+        config.fireMaxDuration
+      ),
+
+      phase: Math.random(),
+
+      driftX: destroyedFXRandom(-0.24, 0.24),
+
+      driftZ: destroyedFXRandom(-0.24, 0.24),
+
+      rotation: Math.random() * Math.PI * 2,
+
+      rotationSpeed: destroyedFXRandom(-2.0, 2.0),
+
+      colorOffset: Math.random()
+
+    };
+
+    fireParticles.push(particle);
+
+  }
+
+
+  // ---------------------------------------------------
+  // PERMANENT DEBRIS
+  // ---------------------------------------------------
+
+  const debrisMesh = new THREE.InstancedMesh(
+
+    destroyedFXGeometry,
+    destroyedDebrisMaterial,
+    config.debrisCount
+
+  );
+
+  debrisMesh.name = "Destroyed Location Debris";
+
+  debrisMesh.castShadow = false;
+  debrisMesh.receiveShadow = true;
+
+  debrisMesh.frustumCulled = false;
+
+
+  for (let i = 0; i < config.debrisCount; i++) {
+
+    const size = destroyedFXRandom(
+      config.debrisMinSize,
+      config.debrisMaxSize
+    );
+
+    const x = destroyedFXRandom(
+      -config.debrisSpreadX,
+      config.debrisSpreadX
+    );
+
+    const z = destroyedFXRandom(
+      -config.debrisSpreadZ,
+      config.debrisSpreadZ
+    );
+
+    destroyedFXDummy.position.set(
+
+      x,
+      size * 0.58,
+      z
+
+    );
+
+    destroyedFXDummy.rotation.set(
+
+      destroyedFXRandom(-0.25, 0.25),
+      Math.random() * Math.PI * 2,
+      destroyedFXRandom(-0.25, 0.25)
+
+    );
+
+    destroyedFXDummy.scale.setScalar(size);
+
+    destroyedFXDummy.updateMatrix();
+
+    debrisMesh.setMatrixAt(
+      i,
+      destroyedFXDummy.matrix
+    );
+
+    const colorIndex = Math.floor(
+      Math.random() * config.debrisColors.length
+    );
+
+    destroyedFXColor.set(
+      config.debrisColors[colorIndex]
+    );
+
+    debrisMesh.setColorAt(
+      i,
+      destroyedFXColor
+    );
+
+  }
+
+  debrisMesh.instanceMatrix.needsUpdate = true;
+
+  if (debrisMesh.instanceColor) {
+
+    debrisMesh.instanceColor.needsUpdate = true;
+
+  }
+
+
+  // ---------------------------------------------------
+  // ADD EFFECT TO BOARD
+  // ---------------------------------------------------
+
+  effectGroup.add(debrisMesh);
+  effectGroup.add(fireMesh);
+
+  boardGroup.add(effectGroup);
+
+  destroyedTileEffects.set(locationId, {
+
+    group: effectGroup,
+    fireMesh,
+    debrisMesh,
+    fireParticles
+
+  });
+
+}
+
+
+// -----------------------------------------------------
+// UPDATE FIRE ANIMATION
+// -----------------------------------------------------
+
+function updateDestroyedTileEffects(time) {
+
+  const config = DESTROYED_TILE_FX;
+
+
+  // Automatically create effects for demolished tiles.
+
+  destroyedLocationIds.forEach((locationId) => {
+
+    const tile = locationTilesById.get(locationId);
+
+    if (tile && !destroyedTileEffects.has(locationId)) {
+
+      createDestroyedTileEffect(tile);
+
+    }
+
+  });
+
+
+  // Convert milliseconds to seconds.
+  // Reduced-motion users receive stationary fire cubes.
+
+  const seconds = reducedMotionQuery.matches
+
+    ? 0
+
+    : time * 0.001 * config.fireSpeed;
+
+
+  destroyedTileEffects.forEach((effect) => {
+
+    const fireMesh = effect.fireMesh;
+
+    effect.fireParticles.forEach((particle, index) => {
+
+
+      // Loop each particle independently.
+
+      const progress = (
+
+        seconds / particle.duration +
+        particle.phase
+
+      ) % 1;
+
+
+      // Slight horizontal movement.
+
+      const swayX = Math.sin(
+
+        progress * Math.PI * 2 +
+        particle.rotation
+
+      ) * 0.09;
+
+
+      const swayZ = Math.cos(
+
+        progress * Math.PI * 2 +
+        particle.rotation
+
+      ) * 0.09;
+
+
+      // Particles rise vertically along the Y axis.
+
+      destroyedFXDummy.position.set(
+
+        particle.x +
+        particle.driftX * progress +
+        swayX,
+
+        0.09 + progress * particle.height,
+
+        particle.z +
+        particle.driftZ * progress +
+        swayZ
+
+      );
+
+
+      // Slowly rotate each individual cube.
+
+      destroyedFXDummy.rotation.set(
+
+        particle.rotation +
+        seconds * particle.rotationSpeed * 0.5,
+
+        particle.rotation +
+        seconds * particle.rotationSpeed,
+
+        particle.rotation +
+        seconds * particle.rotationSpeed * 0.3
+
+      );
+
+
+      // Cubes shrink as they rise and disappear.
+
+      const size = Math.max(
+
+        0.001,
+
+        particle.size *
+        Math.pow(1 - progress, 0.7)
+
+      );
+
+      destroyedFXDummy.scale.setScalar(size);
+
+      destroyedFXDummy.updateMatrix();
+
+      fireMesh.setMatrixAt(
+        index,
+        destroyedFXDummy.matrix
+      );
+
+
+      // Hot yellow/orange near the base.
+      // Darker red toward the top.
+
+      const heat = THREE.MathUtils.clamp(
+
+        1 - progress +
+        (particle.colorOffset - 0.5) * 0.65,
+
+        0,
+        0.999
+
+      );
+
+      const colorIndex = Math.floor(
+
+        heat * config.fireColors.length
+
+      );
+
+      destroyedFXColor.set(
+
+        config.fireColors[colorIndex]
+
+      );
+
+      fireMesh.setColorAt(
+        index,
+        destroyedFXColor
+      );
+
+    });
+
+    fireMesh.instanceMatrix.needsUpdate = true;
+
+    if (fireMesh.instanceColor) {
+
+      fireMesh.instanceColor.needsUpdate = true;
+
+    }
+
+  });
+
+}
+
+
+// -----------------------------------------------------
+// CLEANUP WHEN THE BOARD IS REBUILT
+// -----------------------------------------------------
+
+function clearDestroyedTileEffects() {
+
+  destroyedTileEffects.forEach((effect) => {
+
+    effect.group.removeFromParent();
+
+    effect.fireMesh.dispose();
+    effect.debrisMesh.dispose();
+
+  });
+
+  destroyedTileEffects.clear();
+
+}
+
+
+
 // =====================================================
 // PRIORITY 0 — REYATH + DEMOLITION RULES
 // =====================================================
@@ -2309,19 +2938,35 @@ function markLocationDestroyed(tile, tintValue = "#A52835") {
   tile.userData.baseEmissive = material.emissive.getHex();
   tile.userData.destroyedAt = performance.now();
   destroyedLocationIds.add(tile.userData.locationId);
+  gameAudio.locationDestroyed();
 
   return true;
 }
 
-function resolveDemolitionRequest(detail = {}) {
-  const rules = {
+function getDemolitionRules(overrides = {}) {
+  return {
     saveRolls: [1, 2, 3],
     destroyRolls: [4, 5, 6],
     destroyedTint: "#A52835",
     hollowIsIndestructible: false,
     hollowProtectedUntilLast: true,
-    ...detail.rules
+    ...loadedGameData.rules?.demolition,
+    ...overrides
   };
+}
+
+function countStandingOutsideHollow() {
+  return [...locationTilesById.values()].filter(tile =>
+    !tile.userData.isHollow && !tile.userData.destroyed).length;
+}
+
+function hollowProtected(tile, rules, standingOutside) {
+  return tile.userData.isHollow && (rules.hollowIsIndestructible ||
+    (rules.hollowProtectedUntilLast && standingOutside > 0));
+}
+
+function resolveDemolitionRequest(detail = {}) {
+  const rules = getDemolitionRules(detail.rules);
   const tile = getLocationTileAt(
     reyathPosition.column,
     reyathPosition.row
@@ -2333,25 +2978,8 @@ function resolveDemolitionRequest(detail = {}) {
     return;
   }
 
-  const remainingNonHollowLocations = [
-    ...locationTilesById.values()
-  ].filter(
-    (locationTile) =>
-      !locationTile.userData.isHollow &&
-      !locationTile.userData.destroyed
-  );
-
-  if (
-    tile.userData.isHollow &&
-    (
-      rules.hollowIsIndestructible ||
-      (
-        rules.hollowProtectedUntilLast &&
-        remainingNonHollowLocations.length > 0
-      )
-    )
-  ) {
-    const remainingCount = remainingNonHollowLocations.length;
+  const remainingCount = countStandingOutsideHollow();
+  if (hollowProtected(tile, rules, remainingCount)) {
     detail.message = rules.hollowIsIndestructible
       ? "The Hollow cannot be demolished."
       : `The Hollow is protected while ${remainingCount} other location${remainingCount === 1 ? " remains" : "s remain"}.`;
@@ -2386,6 +3014,7 @@ function resolveDemolitionRequest(detail = {}) {
     ...player,
     roll: Math.floor(Math.random() * 6) + 1
   }));
+  if (playerRolls.length) gameAudio.effect("dice");
   const successfulSave = playerRolls.find((result) =>
     saveRolls.has(result.roll)
   );
@@ -2428,6 +3057,10 @@ function resolveDemolitionRequest(detail = {}) {
     })
   );
 
+  checkForDestroyedBoard();
+}
+
+function checkForDestroyedBoard() {
   const allLocations = [...locationTilesById.values()];
 
   if (
@@ -2459,6 +3092,8 @@ function setReyathState(nextState) {
 }
 
 function moveReyathToHollow(damage = 1) {
+  if (currentReyathHealth > 0 && (reyathPosition.column !== reyathHollowPosition.column ||
+      reyathPosition.row !== reyathHollowPosition.row)) gameAudio.effect("move");
   reyathReforming = true;
   reyathPosition.column = reyathHollowPosition.column;
   reyathPosition.row = reyathHollowPosition.row;
@@ -2479,7 +3114,6 @@ function moveReyathToHollow(damage = 1) {
     const duration = reducedMotionQuery.matches ? 1 : 680;
     reyathSprite.userData.isPathAnimating = true;
     reyathSprite.userData.animationState = "retreating";
-    playGameSound("damage");
 
     function animateRetreat(time) {
       const progress = Math.min((time - startedAt) / duration, 1);
@@ -2545,7 +3179,7 @@ function animatePlayerMovement(
   playerSprite.userData.isPathAnimating = true;
   playerSprite.userData.animationState = "moving";
   playerSprite.userData.animationUntil = 0;
-  playGameSound("move");
+  gameAudio.effect("move");
 
   const startingPosition =
     playerSprite.position.clone();
@@ -2833,6 +3467,7 @@ function movePlayer(
 }
 
 function movePlayersToOppositeSideOfRoad() {
+  if ([...playerPositions.values()].some(pos => pos.row !== 2)) gameAudio.effect("move");
   playerPositions.forEach((position, playerId) => {
     const destinationRow = 4 - position.row;
     position.row = destinationRow;
@@ -2858,7 +3493,6 @@ function movePlayersToOppositeSideOfRoad() {
 
   boardStatus.textContent =
     "Strong Winds moved every player to the opposite side of the weather road.";
-  playGameSound("weather");
 }
 
 function getLivingPlayersInLowerRows() {
@@ -2873,6 +3507,7 @@ function getLivingPlayersInLowerRows() {
 }
 
 function moveSelectedPlayersToUpperRows(players = []) {
+  if (players.length) gameAudio.effect("move");
   players.forEach(({ playerId, position }) => {
     const destinationRow = position.row === 4 ? 0 : 1;
     position.row = destinationRow;
@@ -2954,7 +3589,6 @@ async function maybeTriggerAntiCampStrongWinds() {
   );
 
   moveSelectedPlayersToUpperRows(displacedPlayers);
-  playGameSound("weather");
 
   const playerList = displacedPlayers
     .map(({ playerId }) => `Player ${playerId}`)
@@ -2979,6 +3613,61 @@ async function maybeTriggerAntiCampStrongWinds() {
 // =====================================================
 // GAME SETUP + TURN INTERFACE
 // =====================================================
+
+// One mapping for the physical keyboard and the clickable tutorial keycaps.
+const MOVE_HINTS = [
+  [0, 1, "↑", "Up", "ArrowUp", "KeyW"], [0, -1, "↓", "Down", "ArrowDown", "KeyS"],
+  [-1, 0, "←", "Left", "ArrowLeft", "KeyA"], [1, 0, "→", "Right", "ArrowRight", "KeyD"],
+  [-1, 1, "↖ Q", "Up-left", "KeyQ"], [1, 1, "↗ E", "Up-right", "KeyE"],
+  [-1, -1, "↙ Z", "Down-left", "KeyZ"], [1, -1, "↘ C", "Down-right", "KeyC"]
+].map(([columnChange, rowChange, glyph, label, ...codes]) => ({ columnChange, rowChange, glyph, label, codes }));
+const MOVEMENT_KEYS = Object.fromEntries(MOVE_HINTS.flatMap(h => h.codes.map(code => [code, h])));
+let hintOverlay = null, hintKey = "", hintMarkers = [];
+function updateTutorialArrows() {
+  if (!gameStarted || gameOver || !tutorialActionIsReady("move") || turnPhase !== "moving" ||
+      playerMoving || encounterSequenceActive || activePlayerMovement < 1) {
+    if (hintOverlay) hintOverlay.hidden = true;
+    hintKey = "";
+    return;
+  }
+  if (!hintOverlay) {
+    hintOverlay = document.createElement("div");
+    hintOverlay.className = "tutorial-move-hints";
+    hintOverlay.setAttribute("role", "group");
+    hintOverlay.setAttribute("aria-label", "Available tutorial moves");
+    boardCanvas.append(hintOverlay);
+  }
+  hintOverlay.hidden = false;
+  const key = [activePlayer, playerPosition.column, playerPosition.row, activePlayerMovement,
+    weatherRoadTile?.userData.weatherTexture].join(":");
+  if (hintKey !== key) {
+    hintKey = key;
+    hintOverlay.replaceChildren();
+    hintMarkers = [];
+    for (const step of getLegalAutomatedSteps(activePlayer)) {
+      const point = getMovementPoint(step.column, step.row);
+      const hint = MOVE_HINTS.find(h => h.columnChange === step.columnChange && h.rowChange === step.rowChange);
+      if (!point || !hint) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tutorial-move-key";
+      button.textContent = hint.glyph;
+      button.title = `Move ${hint.label} · ${hint.codes.map(k => k.replace("Key", "")).join(" / ")}`;
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", () => movePlayer(step.columnChange, step.rowChange));
+      hintOverlay.append(button);
+      const anchor = point.clone();
+      anchor.y = TILE_HEIGHT + 0.27;
+      hintMarkers.push({ button, anchor, projected: anchor.clone() });
+    }
+  }
+  for (const { button, anchor, projected } of hintMarkers) {
+    projected.copy(anchor).project(camera);
+    button.hidden = projected.z < -1 || projected.z > 1;
+    button.style.left = `clamp(18px, ${(projected.x + 1) * 50}%, calc(100% - 18px))`;
+    button.style.top = `clamp(18px, ${(1 - projected.y) * 50}%, calc(100% - 18px))`;
+  }
+}
 
 const TUTORIAL_STEPS = {
   waiting: {
@@ -3017,8 +3706,8 @@ const TUTORIAL_STEPS = {
     number: 4,
     title: "Move your character",
     description:
-      "Use W, A, S, D or the arrow keys. Movement is orthogonal, never diagonal, and each valid tile costs one move.",
-    hint: "Select Continue Tutorial, then move at least one tile.",
+      "Each marked tile is one legal move. Use an arrow key or WASD, or select the keycap on the tile. Khaos can also move diagonally with Q, E, Z, or C.",
+    hint: "Select Continue Tutorial, then follow a marked arrow to move one tile.",
     target: "board"
   },
   finish: {
@@ -3064,7 +3753,7 @@ function clearTutorialTargets() {
 function getTutorialTarget(targetName) {
   const targets = {
     roll: rollButton,
-    decks: deckRow,
+    decks: deckRow?.querySelector(`[data-deck="deck${String(diceResult).padStart(2, "0")}"]`) ?? deckRow,
     card: document.querySelector(".card-draw-dialog"),
     board: boardViewport,
     finish: finishMovementButton
@@ -3088,7 +3777,15 @@ function renderTutorialStep() {
   if (!tutorialState.awaitingContinue) {
     tutorialLayer.hidden = true;
     tutorialPanel.removeAttribute("data-step");
-    actionTarget?.classList.add("tutorial-target");
+    const targets = step.target === "card"
+      ? [...document.querySelectorAll("#card-draw-actions button:not(:disabled)")]
+      : [actionTarget].filter(Boolean);
+    targets.forEach(target => target.classList.add("tutorial-target"));
+    if (["roll", "card", "finish", "board"].includes(step.target) && tutorialState.step !== "watch") {
+      requestAnimationFrame(() => {
+        if (!tutorialState.awaitingContinue && tutorialState.active) targets[0]?.focus?.({ preventScroll: true });
+      });
+    }
     return;
   }
 
@@ -3293,7 +3990,7 @@ function getCharacterAbilityState(playerId) {
   if (!characterAbilityState.has(id)) {
     characterAbilityState.set(id, {
       lastHealTurn: -1,
-      lastRangedTurn: -1,
+      rangedAvailableRound: 1,
       lastShieldTurn: -1,
       teleportAvailableRound: 1
     });
@@ -3617,6 +4314,7 @@ function renderCharacterSelection() {
 
   playerCountOutput.textContent =
     `${setupPlayerCount} player${setupPlayerCount === 1 ? "" : "s"}`;
+  setButtonArt(playerCountOutput, `count-${setupPlayerCount}`);
 
   const { minimum, maximum } = getPlayerCountBounds();
   playerCountDecreaseButton.disabled = setupPlayerCount <= minimum;
@@ -3760,6 +4458,8 @@ async function startConfiguredGame() {
   );
 
   gameStarted = true;
+  gameAudio.scene("match", currentReyathHealth);
+  gameAudio.prepare("strongWind", "thunder", "shriek", "win", "lose", "rubble");
   gameSetupLayer.hidden = true;
   if (tutorialRequested) {
     initializeFirstTurnTutorial();
@@ -3780,6 +4480,9 @@ async function startConfiguredGame() {
 }
 
 function returnToGameSetup() {
+  clearStormBolts();
+  clearPlayerGainEffects();
+  gameAudio.scene("menu");
   gameStarted = false;
   gameOver = false;
   turnPhase = "setup";
@@ -4238,122 +4941,53 @@ function waitFor(milliseconds) {
 // PRIORITY 4 — MOTION + PROCEDURAL SOUND
 // =====================================================
 
-function getAudioContext() {
-  if (!soundEnabled) return null;
+// Use the same master switch everywhere, including before a match.
+const soundControls = [soundToggleButton].filter(Boolean);
+for (const host of [
+  preGameHome?.querySelector(".home-demo-notice"),
+  archivePage?.querySelector(".pre-game-header > div"),
+  aboutPage?.querySelector(".pre-game-header > div")
+]) {
+  if (!host) continue;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "board-control sound-control";
+  button.dataset.menuSound = "";
+  if (preGameHome?.contains(host)) host.prepend(button, " ");
+  else host.append(button);
+  soundControls.push(button);
+}
 
-  if (!audioContext) {
-    const AudioContextClass =
-      window.AudioContext ?? window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    audioContext = new AudioContextClass();
+function updateSoundControls() {
+  for (const button of soundControls) {
+    const on = gameAudio.enabled;
+    // Integer coordinates keep the horn bell, valve and canister crisp.
+    button.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+      <path d="M2 6h7V5h3V3h3v10h-3v-2H9v-1H6v2H4v-2H2zM2 13h7v1h1v7H9v1H2v-1H1v-7h1z"/>
+      ${on ? '<path d="M17 6h2v4h-2zM20 3h2v2h-2zM22 5h2v6h-2zM20 11h2v2h-2z"/>'
+        : '<path d="M17 5h2v2h2V5h2v2h-2v2h2v2h-2V9h-2v2h-2V9h2V7h-2z"/>'}
+    </svg>`;
+    Object.assign(button.style, { width: "44px", minWidth: "44px", height: "44px",
+      padding: "0", display: "inline-grid", placeItems: "center", clipPath: "none" });
+    button.title = on ? "Mute sound" : "Unmute sound";
+    button.setAttribute("aria-pressed", String(gameAudio.enabled));
+    button.setAttribute("aria-label", "Game music and sound effects");
   }
-
-  if (audioContext.state === "suspended") {
-    audioContext.resume().catch(() => {});
-  }
-
-  return audioContext;
 }
-
-function playTone({
-  frequency = 220,
-  endFrequency = frequency,
-  duration = 0.12,
-  gain = 0.04,
-  type = "square",
-  delay = 0
-} = {}) {
-  const context = getAudioContext();
-  if (!context) return;
-
-  const start = context.currentTime + delay;
-  const oscillator = context.createOscillator();
-  const volume = context.createGain();
-
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, start);
-  oscillator.frequency.exponentialRampToValueAtTime(
-    Math.max(20, endFrequency),
-    start + duration
-  );
-  volume.gain.setValueAtTime(0.0001, start);
-  volume.gain.exponentialRampToValueAtTime(gain, start + 0.015);
-  volume.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  oscillator.connect(volume);
-  volume.connect(context.destination);
-  oscillator.start(start);
-  oscillator.stop(start + duration + 0.02);
-}
-
-function playGameSound(cue) {
-  if (!soundEnabled) return;
-
-  const sounds = {
-    move: [
-      { frequency: 150, endFrequency: 190, duration: 0.07, gain: 0.025 }
-    ],
-    dice: [
-      { frequency: 130, endFrequency: 260, duration: 0.16, gain: 0.035, type: "triangle" },
-      { frequency: 210, endFrequency: 170, duration: 0.08, gain: 0.02, delay: 0.16 }
-    ],
-    card: [
-      { frequency: 320, endFrequency: 620, duration: 0.18, gain: 0.03, type: "triangle" }
-    ],
-    turn: [
-      { frequency: 220, endFrequency: 330, duration: 0.12, gain: 0.025, type: "sine" },
-      { frequency: 330, endFrequency: 440, duration: 0.12, gain: 0.025, type: "sine", delay: 0.1 }
-    ],
-    attack: [
-      { frequency: 95, endFrequency: 42, duration: 0.42, gain: 0.055, type: "sawtooth" }
-    ],
-    damage: [
-      { frequency: 180, endFrequency: 70, duration: 0.22, gain: 0.045, type: "square" }
-    ],
-    heal: [
-      { frequency: 330, endFrequency: 660, duration: 0.25, gain: 0.035, type: "sine" }
-    ],
-    armor: [
-      { frequency: 250, endFrequency: 210, duration: 0.1, gain: 0.03, type: "triangle" },
-      { frequency: 420, endFrequency: 390, duration: 0.12, gain: 0.025, type: "triangle", delay: 0.08 }
-    ],
-    weather: [
-      { frequency: 240, endFrequency: 120, duration: 0.5, gain: 0.022, type: "sine" }
-    ],
-    victory: [
-      { frequency: 330, endFrequency: 440, duration: 0.18, gain: 0.035, type: "triangle" },
-      { frequency: 440, endFrequency: 660, duration: 0.22, gain: 0.035, type: "triangle", delay: 0.16 }
-    ],
-    defeat: [
-      { frequency: 190, endFrequency: 55, duration: 0.65, gain: 0.045, type: "sawtooth" }
-    ]
-  };
-
-  (sounds[cue] ?? sounds.card).forEach(playTone);
-}
-
 function toggleSound() {
-  soundEnabled = !soundEnabled;
-  soundToggleButton?.setAttribute(
-    "aria-pressed",
-    String(soundEnabled)
-  );
-  soundToggleButton?.setAttribute(
-    "aria-label",
-    soundEnabled
-      ? "Disable game sound effects"
-      : "Enable game sound effects"
-  );
-  if (soundToggleButton) {
-    soundToggleButton.textContent = soundEnabled
-      ? "Sound on"
-      : "Sound off";
-  }
-
-  if (soundEnabled) {
-    getAudioContext();
-    playGameSound("turn");
-  }
+  gameAudio.toggle();
+  if (gameAudio.enabled) gameAudio.effect("click");
+  updateSoundControls();
 }
+for (const button of soundControls) button.addEventListener("click", toggleSound);
+updateSoundControls();
+
+document.addEventListener("click", event => {
+  const control = event.target.closest?.("button, [role='button'], .archive-card-entry, .deck-card, .drawn-card");
+  if (event.isTrusted && control && !control.matches(":disabled, [aria-disabled='true']") && !soundControls.includes(control)) {
+    gameAudio.effect("click");
+  }
+}, true);
 
 function rememberSpriteRestPose(sprite, groundY = sprite?.position.y ?? 0) {
   if (!sprite) return;
@@ -4442,8 +5076,10 @@ function updatePlayerSpriteAnimation(sprite, playerId, time) {
     sprite.material.color.setHex(0xff6262);
     sprite.scale.x *= 1 + pulse * 0.07;
   } else if (sprite.userData.animationState === "heal") {
-    sprite.material.color.setHex(0x8dffad);
+    sprite.material.color.setHex(0x69ff70);
     sprite.scale.multiplyScalar(1 + Math.max(0, pulse) * 0.08);
+  } else if (sprite.userData.animationState === "armor-gain") {
+    sprite.material.color.setHex(0xffee4a);
   } else if (sprite.userData.animationState === "armor") {
     sprite.material.color.setHex(0x83bdff);
   } else if (sprite.userData.animationState === "perk") {
@@ -4509,8 +5145,113 @@ function updateReyathMagicCircle(time) {
     -((elapsed % rotationDuration) / rotationDuration) * Math.PI * 2;
 }
 
+// Cache the artwork, not the animated sprites. Trim only the texture UVs:
+// heart-point.png has wider transparent margins than armor-point.png.
+function gainIcon(kind) {
+  if (gainIcons.has(kind)) return gainIcons.get(kind);
+  const map = new THREE.TextureLoader().load(INVENTORY_ICON_PATHS[kind], texture => {
+    preparePixelArtTexture(texture);
+    const img = texture.image;
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0);
+    let rgba;
+    try { rgba = ctx.getImageData(0, 0, img.width, img.height).data; }
+    catch { return; } // A cross-origin skin can still display untrimmed.
+    let left = img.width, top = img.height, right = -1, bottom = -1;
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+      if (rgba[(y * img.width + x) * 4 + 3] < 16) continue;
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    if (right < left) return;
+    const w = right - left + 1, h = bottom - top + 1;
+    texture.repeat.set(w / img.width, h / img.height);
+    texture.offset.set(left / img.width, (img.height - bottom - 1) / img.height);
+    texture.userData.artAspect = w / h;
+  });
+  gainIcons.set(kind, map);
+  return map;
+}
+
+function gainHaloTexture() {
+  if (gainHaloMap) return gainHaloMap;
+  const pixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i++) {
+    const radius = Math.hypot(i % 32 - 15.5, Math.floor(i / 32) - 15.5) / 16;
+    const alpha = Math.round(255 * Math.max(0, 1 - radius * radius) ** 2);
+    pixels.set([255, 255, 255, alpha], i * 4);
+  }
+  gainHaloMap = preparePixelArtTexture(new THREE.DataTexture(pixels, 32, 32));
+  return gainHaloMap;
+}
+
+function clearPlayerGainEffects() {
+  for (const key of playerGainEffects.keys()) removePlayerGainEffect(key);
+}
+
+function removePlayerGainEffect(key) {
+  const effect = playerGainEffects.get(key);
+  for (const sprite of [effect.icon, effect.halo]) {
+    sprite.removeFromParent();
+    sprite.material.dispose(); // maps are shared between characters and matches
+  }
+  playerGainEffects.delete(key);
+}
+
+function startPlayerGainEffect(playerId, kind) {
+  const pawn = playerSprites.get(Number(playerId));
+  if (!gameStarted || gameOver || !pawn?.parent) return;
+  const key = playerId + ":" + kind;
+  if (playerGainEffects.has(key)) removePlayerGainEffect(key);
+  const makeSprite = material => new THREE.Sprite(new THREE.SpriteMaterial({
+    transparent: true, toneMapped: false, depthWrite: false, depthTest: false, ...material
+  }));
+  const icon = makeSprite({ map: gainIcon(kind) });
+  const halo = makeSprite({ map: gainHaloTexture(), color: kind === "heart" ? 0x44ff50 : 0xffe825,
+    blending: THREE.AdditiveBlending });
+  halo.renderOrder = pawn.renderOrder - 0.1;
+  icon.renderOrder = 100;
+  pawn.parent.add(halo, icon);
+  playerGainEffects.set(key, { icon, halo, pawn, playerId, kind, start: performance.now() });
+  updatePlayerGainEffects(performance.now());
+}
+
+function updatePlayerGainEffects(time) {
+  for (const [key, { icon, halo, pawn, playerId, kind, start }] of playerGainEffects) {
+    const t = Math.max(0, (time - start) / 1450);
+    if (t >= 1 || !pawn.parent || defeatedPlayerIds.has(Number(playerId))) {
+      removePlayerGainEffect(key); continue;
+    }
+    const height = pawn.userData.baseScale?.y || pawn.scale.y;
+    const fade = Math.min(1, (1 - t) / 0.6);
+    const reduced = reducedMotionQuery.matches;
+    const paired = playerGainEffects.has(playerId + (kind === "heart" ? ":armor" : ":heart"));
+    const size = height * 0.31;
+    const aspect = icon.material.map.userData.artAspect || 1;
+    icon.visible = Boolean(icon.material.map.image?.width);
+    // Billboard offsets stay above the character even with a top-down camera.
+    icon.position.copy(pawn.position);
+    icon.scale.set(size * aspect, size, 1);
+    icon.center.set(0.5 + (paired ? (kind === "heart" ? 0.64 : -0.64) / aspect : 0),
+      0.5 - (0.66 + (reduced ? 0 : 0.48 * t)) * height / size);
+    icon.material.opacity = fade;
+    halo.position.copy(pawn.position);
+    const spread = reduced ? 1 : 1 + 0.1 * t;
+    halo.scale.set(height * 1.35 * spread, height * 1.45 * spread, 1);
+    halo.material.opacity = 0.95 * (1 - t);
+  }
+}
+
 function updateBoardAnimationStates(time) {
+  updatePlayerGainEffects(time);
   updateReyathMagicCircle(time);
+
+  // Priority Patch 6.91
+  updateDestroyedTileEffects(time);
 
   if (reducedMotionQuery.matches) return;
 
@@ -4568,6 +5309,7 @@ function updateReyathHud(detail = {}) {
   const health = Math.max(0, Number(detail.health) || 0);
   const maxHealth = Math.max(1, Number(detail.maxHealth) || 20);
   currentReyathHealth = health;
+  if (gameStarted && !gameOver) gameAudio.health(health);
   currentReyathMaxHealth = maxHealth;
   const percentage = THREE.MathUtils.clamp(
     (health / maxHealth) * 100,
@@ -4803,7 +5545,7 @@ async function requestEncounterDiceRoll({
         : succeeded
           ? `Player ${playerId} rolled ${result} and dodged the attack.`
           : `Player ${playerId} rolled ${result} and failed to dodge.`;
-      playGameSound(succeeded ? "heal" : "damage");
+      if (!gameOver) gameAudio.effect((isCombat ? result >= 4 : succeeded) ? "win" : "lose");
 
       await waitFor(PROJECTED_LIGHTBOX_HOLD_DURATION);
       encounterLayer.classList.remove("is-visible", "is-interactive");
@@ -4838,6 +5580,7 @@ function endGame(outcome, message) {
   if (gameOver) return;
 
   gameOver = true;
+  gameAudio.scene("ended");
   turnPhase = "game-over";
   rollButton.disabled = true;
   finishMovementButton.disabled = true;
@@ -4852,7 +5595,7 @@ function endGame(outcome, message) {
     : "The expedition has fallen";
   gameOverMessage.textContent = message;
   gameOverLayer.hidden = false;
-  playGameSound(victory ? "victory" : "defeat");
+  gameAudio.effect("gameOver");
   appendGameLog(message, victory ? "success" : "damage");
   updateTurnInterface();
 }
@@ -4982,6 +5725,14 @@ async function resolveDirectReyathEncounter(detail = {}) {
   }
 
   const homeTurfCombat = isReyathOnHomeTurf();
+  // Movement can lead directly into melee and a counter can clear the queue.
+  // Commit the already-drawn attack on the contact tile, before any defense.
+  for (const attack of queuedReyathAttacks) {
+    const strike = launchReyathStrike(attack);
+    if (gameOver) return;
+    await strike.animation;
+    if (gameOver) return;
+  }
   const initiatingPlayerId = Number(detail.playerId);
   const challengerId = homeTurfCombat
     ? playerIds.includes(initiatingPlayerId)
@@ -4995,6 +5746,7 @@ async function resolveDirectReyathEncounter(detail = {}) {
   encounterSequenceActive = true;
   const previousPhase = turnPhase;
   turnPhase = "encounter";
+  gameAudio.activity("melee", true);
   rollButton.disabled = true;
   finishMovementButton.disabled = true;
   updateTurnInterface();
@@ -5004,6 +5756,7 @@ async function resolveDirectReyathEncounter(detail = {}) {
   let failureCardDetail = failureCard
     ? getEncounterFailureCard(failureCard)
     : null;
+  let retaliationStrike = null;
 
   appendGameLog(
     homeTurfCombat
@@ -5068,6 +5821,16 @@ async function resolveDirectReyathEncounter(detail = {}) {
         )
       : baseIncomingDamage;
     const cardName = failureCard?.name ?? "Reyath's encounter";
+    // A direct melee may draw its own Deck 06 card instead of using the queue.
+    // One retaliation can affect several players but only strikes terrain once.
+    if (!retaliationStrike && failureCardDetail?.attack) {
+      const attack = queuedReyathAttacks.find(item => item.card?.id === failureCard.id)
+        ?? { ...failureCardDetail.attack, card: failureCard };
+      retaliationStrike = launchReyathStrike(attack);
+      if (gameOver) break;
+      await retaliationStrike.animation;
+      if (gameOver) break;
+    }
     const retaliationTargets = homeTurfCombat
       ? playerIds
       : [playerId];
@@ -5121,6 +5884,7 @@ async function resolveDirectReyathEncounter(detail = {}) {
     );
   }
 
+  gameAudio.activity("melee", false);
   encounterSequenceActive = false;
   if (!gameOver) {
     turnPhase = previousPhase;
@@ -5146,6 +5910,7 @@ function queueReyathEncounter(detail = {}) {
     resolveDirectReyathEncounter(detail)
   );
   encounterSequencePromise = queued.catch((error) => {
+    gameAudio.activity("melee", false);
     console.error("Reyath encounter could not resolve.", error);
     encounterSequenceActive = false;
   });
@@ -5164,7 +5929,7 @@ async function showTurnTransition(
   message,
   duration = PROJECTED_LIGHTBOX_HOLD_DURATION
 ) {
-  playGameSound("turn");
+  if (turnPhase !== "reyath") gameAudio.accent("turn");
   turnTransitionKicker.textContent = `Round ${currentRound}`;
   turnTransitionTitle.textContent = title;
   turnTransitionMessage.textContent = message;
@@ -5571,7 +6336,7 @@ function animateReyathStep(destination) {
     const duration = reducedMotionQuery.matches ? 1 : 380;
     reyathSprite.userData.isPathAnimating = true;
     reyathSprite.userData.animationState = "moving";
-    playGameSound("move");
+    gameAudio.effect("move");
 
     function animate(time) {
       const progress = Math.min((time - startTime) / duration, 1);
@@ -5761,6 +6526,61 @@ function getReyathAttackCoordinates(pattern) {
   return coordinates;
 }
 
+const boltMaps = new Map();
+const stormBolts = new Set();
+function boltMap(yellow) {
+  const name = yellow ? "lightning-yellow" : "lightning";
+  if (!boltMaps.has(name)) {
+    const url = new URL(`./pictures-textures-assets/vfx/${name}.png`, import.meta.url);
+    boltMaps.set(name, new THREE.TextureLoader().load(url.href, preparePixelArtTexture));
+  }
+  return boltMaps.get(name);
+}
+
+function makeBolt(yellow) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: boltMap(yellow), transparent: true, depthWrite: false, depthTest: false,
+    toneMapped: false, rotation: yellow ? 0 : -Math.PI / 12
+  }));
+  sprite.center.set(0.5, 0.03);
+  sprite.renderOrder = 101;
+  return sprite;
+}
+function sizeBolt(sprite, height) {
+  const img = sprite.material.map.image;
+  sprite.visible = Boolean(img?.width && img?.height);
+  if (sprite.visible) sprite.scale.set(height * img.width / img.height, height, 1);
+}
+function removeStormBolt(fx) {
+  fx.sprite.removeFromParent();
+  fx.sprite.material.dispose();
+  stormBolts.delete(fx);
+}
+function clearStormBolts() { for (const fx of stormBolts) removeStormBolt(fx); }
+function updateStormBolts(time) {
+  for (const fx of stormBolts) {
+    const t = Math.max(0, (time - fx.start) / 700);
+    if (t >= 1 || !fx.pawn.parent) { removeStormBolt(fx); continue; }
+    const height = fx.pawn.userData.baseScale?.y || fx.pawn.scale.y;
+    fx.sprite.position.copy(fx.pawn.position);
+    // Offsets are camera-right and camera-up even when the board is orbited.
+    fx.axis.setFromMatrixColumn(camera.matrixWorld, 0);
+    fx.sprite.position.addScaledVector(fx.axis, height * 0.27);
+    fx.axis.setFromMatrixColumn(camera.matrixWorld, 1);
+    fx.sprite.position.addScaledVector(fx.axis, height * 0.38);
+    sizeBolt(fx.sprite, height * 0.95);
+    fx.sprite.material.opacity = Math.min(1, (1 - t) * 2);
+  }
+}
+window.addEventListener("wrath:storm-impact", ({ detail }) => {
+  const pawn = playerSprites.get(Number(detail?.playerId));
+  if (!gameStarted || !pawn?.parent || !camera) return;
+  const sprite = makeBolt(false);
+  pawn.parent.add(sprite);
+  stormBolts.add({ sprite, pawn, start: performance.now(), axis: new THREE.Vector3() });
+  updateStormBolts(performance.now());
+});
+
 function showReyathAttackIndicator(attack, coordinates) {
   return new Promise((resolve) => {
     if (!boardGroup || coordinates.length === 0) {
@@ -5771,12 +6591,23 @@ function showReyathAttackIndicator(attack, coordinates) {
     const indicatorGroup = new THREE.Group();
     const color = new THREE.Color(attack.color ?? "#248cff");
     setReyathAnimationState("attacking", 1100);
-    playGameSound("attack");
+    const thunderbolt = attack.card?.id === "thunderbolt";
+    if (thunderbolt) gameAudio.effect("thunder");
+    else if (attack.card?.id === "shriek") gameAudio.effect("shriek");
+    else gameAudio.accent("attack");
 
     coordinates.forEach(({ column, row }) => {
       const point = getMovementPoint(column, row);
       if (!point) return;
 
+      if (thunderbolt) {
+        const bolt = makeBolt(true);
+        bolt.position.set(point.x, TILE_HEIGHT + 0.18, point.z);
+        bolt.userData.telegraphType = "bolt";
+        sizeBolt(bolt, 3.6);
+        indicatorGroup.add(bolt);
+        return;
+      }
       const material = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -5839,7 +6670,7 @@ function showReyathAttackIndicator(attack, coordinates) {
       beam.scale.y = 0.05;
       beam.userData.telegraphType = "beam";
       indicatorGroup.add(beam);
-    } else {
+    } else if (!thunderbolt) {
       coordinates.forEach(({ column, row }) => {
         const point = getMovementPoint(column, row);
         if (!point) return;
@@ -5865,22 +6696,29 @@ function showReyathAttackIndicator(attack, coordinates) {
       });
     }
 
-    boardGroup.add(indicatorGroup);
+    const owner = boardGroup;
+    owner.add(indicatorGroup);
     const startTime = performance.now();
-    const duration = reducedMotionQuery.matches ? 1 : 1050;
+    const still = reducedMotionQuery.matches;
+    const duration = still ? (thunderbolt || attack.card?.id === "shriek" ? 450 : 1) : 1050;
 
     function animateIndicator(time) {
       const progress = Math.min((time - startTime) / duration, 1);
-      const pulse = 0.2 + Math.sin(progress * Math.PI * 6) * 0.16;
+      const pulse = still ? 0.28 : 0.2 + Math.sin(progress * Math.PI * 6) * 0.16;
 
       indicatorGroup.children.forEach((indicator) => {
         const type = indicator.userData.telegraphType;
+        if (type === "bolt") {
+          sizeBolt(indicator, 3.6);
+          indicator.material.opacity = Math.min(1, (1 - progress) * 3);
+          return;
+        }
         indicator.material.opacity = Math.max(0.04, pulse) * (1 - progress * 0.72);
 
         if (type === "tile") {
-          indicator.scale.y = 1 + Math.sin(progress * Math.PI) * 8;
+          indicator.scale.y = still ? 1 : 1 + Math.sin(progress * Math.PI) * 8;
         } else if (type === "beam") {
-          indicator.scale.y = Math.max(0.05, Math.sin(progress * Math.PI));
+          indicator.scale.y = still ? 0.75 : Math.max(0.05, Math.sin(progress * Math.PI));
         } else if (type === "pillar") {
           indicator.position.y = THREE.MathUtils.lerp(
             5.2,
@@ -5896,18 +6734,18 @@ function showReyathAttackIndicator(attack, coordinates) {
         return;
       }
 
-      boardGroup.remove(indicatorGroup);
-      boardViewport.classList.remove("is-under-attack");
-      void boardViewport.offsetWidth;
-      boardViewport.classList.add("is-under-attack");
-      window.setTimeout(() => {
+      owner.remove(indicatorGroup);
+      if (boardGroup === owner) {
         boardViewport.classList.remove("is-under-attack");
-      }, 380);
+        void boardViewport.offsetWidth;
+        boardViewport.classList.add("is-under-attack");
+        window.setTimeout(() => boardViewport.classList.remove("is-under-attack"), 380);
+      }
       indicatorGroup.children.forEach((indicator) => {
-        indicator.geometry.dispose();
+        if (!indicator.isSprite) indicator.geometry.dispose();
         indicator.material.dispose();
       });
-      setReyathAnimationState("idle", 1);
+      if (boardGroup === owner) setReyathAnimationState("idle", 1);
       resolve();
     }
 
@@ -5915,11 +6753,40 @@ function showReyathAttackIndicator(attack, coordinates) {
   });
 }
 
+// Capture the footprint once at impact. Melee, a shield, or a retreat must
+// never move the blast to the Hollow or resolve its terrain damage twice.
+function launchReyathStrike(attack) {
+  if (attack.strike) return attack.strike;
+  const coordinates = getReyathAttackCoordinates(attack.pattern);
+  const strike = { coordinates, animation: showReyathAttackIndicator(attack, coordinates) };
+  attack.strike = strike;
+  const rules = getDemolitionRules();
+  const standingOutside = countStandingOutsideHollow(); // snapshot before any tile falls
+  const fallen = [];
+  for (const { column, row } of coordinates) {
+    const tile = getLocationTileAt(column, row);
+    if (!tile || hollowProtected(tile, rules, standingOutside) ||
+        !markLocationDestroyed(tile, rules.destroyedTint)) continue;
+    fallen.push(tile.userData.label);
+    window.dispatchEvent(new CustomEvent("wrath:demolition-resolved", {
+      detail: { destroyed: true, saved: false, locationId: tile.userData.locationId,
+        playerRolls: [], source: "reyath-attack", cardId: attack.card?.id }
+    }));
+  }
+  if (fallen.length) {
+    appendGameLog(`${attack.card?.name ?? "Reyath"} demolished ${fallen.join(", ")}.`, "damage");
+    checkForDestroyedBoard();
+  }
+  return strike;
+}
+
 async function resolveQueuedReyathAttacks() {
   const attacks = queuedReyathAttacks.splice(0);
 
   for (const attack of attacks) {
-    const coordinates = getReyathAttackCoordinates(attack.pattern);
+    if (gameOver) return;
+    const { coordinates, animation } = launchReyathStrike(attack);
+    if (gameOver) return;
     const affectedKeys = new Set(
       coordinates.map(({ column, row }) => `${column}-${row}`)
     );
@@ -5933,7 +6800,8 @@ async function resolveQueuedReyathAttacks() {
 
     boardStatus.textContent =
       `${attack.card?.name ?? "Reyath"} targets ${attack.pattern}.`;
-    await showReyathAttackIndicator(attack, coordinates);
+    await animation;
+    if (gameOver) return;
 
     const manualRolls = [];
     const dodgeThreshold = Math.max(
@@ -5944,6 +6812,7 @@ async function resolveQueuedReyathAttacks() {
 
     if (dodgeThreshold > 0 && playerIds.length > 0) {
       encounterSequenceActive = true;
+      gameAudio.activity("dodge", true);
       for (const playerId of playerIds) {
         if (gameOver || defeatedPlayerIds.has(Number(playerId))) {
           continue;
@@ -5963,6 +6832,7 @@ async function resolveQueuedReyathAttacks() {
           damage: roll >= dodgeThreshold ? 0 : attackDamage
         });
       }
+      gameAudio.activity("dodge", false);
       encounterSequenceActive = false;
     }
 
@@ -5978,6 +6848,7 @@ async function resolveQueuedReyathAttacks() {
         detail: resolution
       })
     );
+    if (gameOver) return;
     boardStatus.textContent = resolution.message ||
       `${attack.card?.name ?? "Reyath"} resolved.`;
 
@@ -6080,6 +6951,7 @@ async function beginReyathTurn() {
 
   turnTransitioning = true;
   turnPhase = "reyath";
+  gameAudio.activity("turn", true);
   rollButton.disabled = true;
   updateTurnInterface();
   playerSprites.forEach((sprite) => {
@@ -6112,6 +6984,7 @@ async function beginReyathTurn() {
     boardStatus.textContent = reyathTurnStart.message;
     diceStatus.textContent = reyathTurnStart.message;
     await waitFor(700);
+    gameAudio.activity("turn", false);
     const tutorialChoice =
       await waitForTutorialCompletionAcknowledgement();
 
@@ -6142,6 +7015,7 @@ async function beginReyathTurn() {
 
   boardStatus.textContent = "Reyath is drawing from Deck 06.";
   await drawReyathTurnCard();
+  if (gameOver) return;
 
   const cardMovement = Math.max(0, queuedReyathMovement);
   queuedReyathMovement = 0;
@@ -6156,7 +7030,10 @@ async function beginReyathTurn() {
   await resolveQueuedReyathAttacks();
   reyathMovementMode = "nearest-player";
 
+  if (gameOver) return;
   await waitFor(420);
+  if (gameOver) return;
+  gameAudio.activity("turn", false);
   const tutorialChoice =
     await waitForTutorialCompletionAcknowledgement();
 
@@ -6256,6 +7133,7 @@ async function completeActivePlayerTurn() {
 
   if (queuedReyathMovement > 0 || queuedReyathAttacks.length > 0) {
     await runImmediateReyathHazard();
+    if (gameOver) return;
   }
 
   const nextPlayer = getNextParticipatingPlayer(activePlayer);
@@ -6275,7 +7153,17 @@ function buildThreeBoard(
   players = [],
   reyathData = {}
 )
-{  if (boardGroup) {
+{
+  // Priority Patch 6.91
+  clearDestroyedTileEffects();
+
+  clearPlayerGainEffects();
+  gainIcon("heart");
+  clearStormBolts();
+  boltMap(false);
+  boltMap(true);
+  gainIcon("armor");
+  if (boardGroup) {
     scene.remove(boardGroup);
   }
 
@@ -6559,6 +7447,7 @@ function initializeThreeScene(
 
   renderer.setAnimationLoop((time) => {
     controls.update();
+    updateStormBolts(time);
     updateBoardAnimationStates(time);
     renderer.setScissorTest(false);
     renderer.setViewport(
@@ -6569,6 +7458,7 @@ function initializeThreeScene(
     );
     renderer.clear(true, true, true);
     renderer.render(scene, camera);
+    updateTutorialArrows();
     renderOrientationGizmo();
   });
   updateCameraFollowControl();
@@ -6911,80 +7801,7 @@ function handleGameKeyboard(event) {
     more reliable for WASD and arrow controls.
   */
 
-    const movementKeys = {
-    /*
-        W and Up Arrow now move toward
-        increasing board-row values.
-    */
-
-    KeyW: {
-        columnChange: 0,
-        rowChange: 1
-    },
-
-    ArrowUp: {
-        columnChange: 0,
-        rowChange: 1
-    },
-
-    /*
-        S and Down Arrow now move toward
-        decreasing board-row values.
-    */
-
-    KeyS: {
-        columnChange: 0,
-        rowChange: -1
-    },
-
-    ArrowDown: {
-        columnChange: 0,
-        rowChange: -1
-    },
-
-    KeyA: {
-        columnChange: -1,
-        rowChange: 0
-    },
-
-    ArrowLeft: {
-        columnChange: -1,
-        rowChange: 0
-    },
-
-    KeyD: {
-        columnChange: 1,
-        rowChange: 0
-    },
-
-    ArrowRight: {
-        columnChange: 1,
-        rowChange: 0
-    },
-
-    KeyQ: {
-        columnChange: -1,
-        rowChange: 1
-    },
-
-    KeyE: {
-        columnChange: 1,
-        rowChange: 1
-    },
-
-    KeyZ: {
-        columnChange: -1,
-        rowChange: -1
-    },
-
-    KeyC: {
-        columnChange: 1,
-        rowChange: -1
-    }
-    };
-    
-  const movement =
-    movementKeys[event.code];
+  const movement = MOVEMENT_KEYS[event.code];
 
   if (movement) {
     const diagonal =
@@ -7062,18 +7879,30 @@ function closeCharacterAbility() {
   characterAbilityButton?.focus();
 }
 
-function addAbilityAction(label, callback, { disabled = false } = {}) {
+function addAbilityAction(label, callback, { disabled = false, portrait = null, parent = abilityContent } = {}) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "ability-action-button";
   button.textContent = label;
+  if (portrait) {
+    const src = getConfiguredPlayer(portrait.id)?.inventoryIcon || CHARACTER_INVENTORY_ICONS[portrait.characterName];
+    if (src) {
+      const image = document.createElement("img");
+      image.className = "ability-portrait";
+      image.alt = ""; // The character name is already in the visible label.
+      image.src = src;
+      image.addEventListener("error", () => image.remove(), { once: true });
+      button.prepend(image);
+      button.classList.add("ability-with-portrait");
+    }
+  }
   button.disabled = disabled;
   button.addEventListener("click", callback);
-  abilityContent.append(button);
+  parent.append(button);
   return button;
 }
 
-function beginAbilityTimingGame({ label = "Release", resolve }) {
+function beginAbilityTimingGame({ label = "Release", speed = 1, resolve }) {
   cancelAnimationFrame(abilityTimingAnimationFrame);
   abilityTimingGame.hidden = false;
   abilityTimingAction.textContent = label;
@@ -7082,7 +7911,7 @@ function beginAbilityTimingGame({ label = "Release", resolve }) {
 
   function animate(time) {
     const elapsed = (time - abilityTimingStartedAt) / 1000;
-    const position = (Math.sin(elapsed * Math.PI * 1.7) + 1) / 2;
+    const position = (Math.sin(elapsed * Math.PI * 1.7 * speed) + 1) / 2;
     abilityTimingCursor.style.left = `calc(${position * 100}% - 3px)`;
     abilityTimingCursor.dataset.position = String(position);
     abilityTimingAnimationFrame = requestAnimationFrame(animate);
@@ -7158,6 +7987,7 @@ function animateKhaosTeleport(destinationColumn, destinationRow) {
         (sprite.userData.groundY ?? sprite.position.y) - firstHalf * 0.7;
     } else {
       if (position.column !== destinationColumn || position.row !== destinationRow) {
+        gameAudio.effect("move");
         position.column = destinationColumn;
         position.row = destinationRow;
         sprite.position.copy(destination);
@@ -7232,8 +8062,8 @@ function openHarryAbility(snapshot, turnNumber) {
     .forEach((player) => {
       addAbilityAction(
         player.id === activePlayer
-          ? "Heal self +1 HP"
-          : `Heal Player ${player.id} +1 HP`,
+          ? `Heal self · ${player.characterName} +1 HP`
+          : `Heal P${player.id} · ${player.characterName} +1 HP`,
         () => {
           const detail = {
             healerId: activePlayer,
@@ -7249,24 +8079,24 @@ function openHarryAbility(snapshot, turnNumber) {
           abilityResult.textContent = detail.message;
           updateTurnInterface();
         },
-        { disabled: healUsed || player.health >= player.maxHealth }
+        { disabled: healUsed || player.health >= player.maxHealth, portrait: player }
       );
     });
 
-  addAbilityAction("Prepare damage counter", () => {
+  addAbilityAction("Prepare damage counter · Harry Wizard", () => {
     const detail = { playerId: activePlayer, applied: false, message: "" };
     window.dispatchEvent(
       new CustomEvent("wrath:harry-counter-request", { detail })
     );
     abilityResult.textContent = detail.message;
-  });
+  }, { portrait: snapshot.players.find(player => player.id === activePlayer) });
 
   snapshot.storedFoodCards.forEach((storedCard) => {
     snapshot.players
       .filter((player) => player.id !== activePlayer && !player.defeated)
       .forEach((player) => {
         addAbilityAction(
-          `Give ${storedCard.name} to P${player.id}`,
+          `Give ${storedCard.name} to P${player.id} · ${player.characterName}`,
           () => {
             const detail = {
               playerId: activePlayer,
@@ -7279,16 +8109,16 @@ function openHarryAbility(snapshot, turnNumber) {
               new CustomEvent("wrath:food-card-transfer-request", { detail })
             );
             abilityResult.textContent = detail.message;
-          }
+          }, { portrait: player }
         );
       });
   });
 }
 
-function openElfAbility(turnNumber) {
+function openElfAbility() {
   abilityTitle.textContent = "Recon shot";
   abilityDescription.textContent =
-    "The Reyath must be visible in the same row or column within three tiles. Release the bow while the marker crosses the green aim zone.";
+    "Shoot once every two rounds. Line up with Reyath in the same row or column, within three tiles, then release in the green zone.";
   const state = getCharacterAbilityState(activePlayer);
   const distance =
     Math.abs(playerPosition.column - reyathPosition.column) +
@@ -7297,7 +8127,7 @@ function openElfAbility(turnNumber) {
     playerPosition.column === reyathPosition.column ||
     playerPosition.row === reyathPosition.row;
   const available =
-    state.lastRangedTurn !== turnNumber &&
+    currentRound >= state.rangedAvailableRound &&
     aligned &&
     distance > 0 &&
     distance <= 3 &&
@@ -7307,8 +8137,9 @@ function openElfAbility(turnNumber) {
     abilityContent.replaceChildren();
     beginAbilityTimingGame({
       label: "Release arrow",
+      speed: 0.75,
       resolve: (success) => {
-        state.lastRangedTurn = turnNumber;
+        state.rangedAvailableRound = currentRound + 2;
         if (success) {
           window.dispatchEvent(
             new CustomEvent("wrath:encounter-success", {
@@ -7323,7 +8154,7 @@ function openElfAbility(turnNumber) {
             "Direct hit. Reyath takes 1 damage and retreats to the Hollow.";
           appendGameLog("Elf Archer landed a ranged hit on Reyath.", "success");
         } else {
-          abilityResult.textContent = "The arrow missed. Recon Shot is spent for this turn.";
+          abilityResult.textContent = `The arrow missed. Recon Shot returns in round ${state.rangedAvailableRound}.`;
           appendGameLog("Elf Archer's ranged shot missed.", "neutral");
         }
         updateTurnInterface();
@@ -7334,8 +8165,8 @@ function openElfAbility(turnNumber) {
   if (!available) {
     abilityResult.textContent = reyathReforming
       ? "Reyath is reforming and cannot be targeted."
-      : state.lastRangedTurn === turnNumber
-        ? "Recon Shot has already been used this turn."
+      : currentRound < state.rangedAvailableRound
+        ? `Recon Shot returns in round ${state.rangedAvailableRound}.`
         : "Move into the same row or column, no more than three tiles away.";
   }
 }
@@ -7349,18 +8180,33 @@ function openKhaosAbility() {
     activePlayerMovement > 0 &&
     currentRound >= state.teleportAvailableRound;
 
-  for (let row = 0; row < 5; row += 1) {
+  const grid = document.createElement("div");
+  grid.className = "shadow-gate-map";
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", "Teleport map, four columns by five rows. The weather road is the middle row.");
+  abilityContent.append(grid);
+  // Increasing rows are Up/W on the actual board; keep that orientation here.
+  for (let row = 4; row >= 0; row--) {
     for (let column = 0; column < 4; column += 1) {
-      if (column === playerPosition.column && row === playerPosition.row) continue;
-      addAbilityAction(
-        `C${column + 1} · R${row + 1}`,
+      const here = column === playerPosition.column && row === playerPosition.row;
+      const tile = getLocationTileAt(column, row)?.userData;
+      const road = row === 2;
+      const targetName = road ? "Weather road" : tile?.isHollow ? "The Hollow" : tile?.label || "Location";
+      const marker = here ? "You" : column === reyathPosition.column && row === reyathPosition.row ? "Reyath" : "";
+      const label = `C${column + 1} · R${row + 1}`;
+      const button = addAbilityAction(label,
         () => {
           state.teleportAvailableRound = currentRound + 3;
           closeCharacterAbility();
           animateKhaosTeleport(column, row);
         },
-        { disabled: !available || !getMovementPoint(column, row) }
+        { parent: grid, disabled: here || !available || !getMovementPoint(column, row) }
       );
+      const caption = document.createElement("small");
+      caption.textContent = [marker, targetName, tile?.destroyed ? "Ruins" : ""].filter(Boolean).join(" · ");
+      button.append(caption);
+      button.classList.toggle("is-road", road);
+      if (here) button.setAttribute("aria-current", "location");
     }
   }
 
@@ -7414,7 +8260,7 @@ function openCharacterAbility() {
   if (kit === "harry") {
     openHarryAbility(snapshot, turnNumber);
   } else if (kit === "elf") {
-    openElfAbility(turnNumber);
+    openElfAbility();
   } else if (kit === "khaos") {
     openKhaosAbility();
   } else if (kit === "knight") {
@@ -7843,11 +8689,11 @@ async function initializeEncounterDiceScene() {
 }
 
 function animateEncounterDiceRoll(result) {
+  gameAudio.effect("dice");
   if (!encounterDiceMesh) {
     return waitFor(reducedMotionQuery.matches ? 1 : 520);
   }
 
-  playGameSound("dice");
   const size = diceConfig.size;
   const targetQuaternion = getDiceTargetQuaternion(result);
   const startedAt = performance.now();
@@ -8074,7 +8920,6 @@ function finishDiceRoll() {
   dice.dataset.state = "idle";
   dice.setAttribute("aria-label", `3D dice result: ${diceResult}`);
   diceStatus.textContent = `Player ${activePlayer} rolled ${diceResult}.`;
-  playGameSound("card");
   turnPhase = "resolving-card";
   updateTurnInterface();
 
@@ -8239,7 +9084,7 @@ function rollDice({ automated = false } = {}) {
   const tutorialRoll =
     tutorialActionIsReady("roll");
   diceResult = tutorialRoll ? 1 : rollWeightedPlayerDeck();
-  playGameSound("dice");
+  gameAudio.effect("dice");
   diceTargetQuaternion.copy(getDiceTargetQuaternion(diceResult));
   diceBounceCounter = 0;
   diceRollStartTime = performance.now();
@@ -8334,12 +9179,11 @@ preGameBackButtons.forEach((button) => {
 });
 archiveTabs.forEach((tab) => {
   tab.addEventListener("click", () => {
-    setArchiveTab(tab.dataset.archiveTab);
+    requestArchiveTab(tab);
   });
 });
 
 rollButton.addEventListener("click", () => rollDice());
-soundToggleButton?.addEventListener("click", toggleSound);
 cameraFollowButton?.addEventListener("click", () => {
   setCameraFollowEnabled(!cameraFollowEnabled);
 });
@@ -8470,7 +9314,9 @@ window.addEventListener("wrath:reyath-movement-mode", (event) => {
 
 window.addEventListener("wrath:weather-change", (event) => {
   updateWeatherRoadTexture(event.detail?.texture ?? "normal");
-  playGameSound("weather");
+  gameAudio.weather(event.detail?.texture ?? "normal");
+  if (event.detail?.weather === "strong-winds") gameAudio.effect("strongWind");
+  else if (event.detail?.weather !== "thunder-storm") gameAudio.accent("weather");
   boardStatus.textContent =
     `Weather changed to ${event.detail?.weather ?? "normal"}.`;
   appendGameLog(boardStatus.textContent, "neutral");
@@ -8481,7 +9327,6 @@ window.addEventListener("wrath:strong-winds", () => {
 });
 
 window.addEventListener("wrath:card-draw-closed", (event) => {
-  playGameSound("card");
   if (Number(event.detail?.deck?.number) === 6) {
     activeReyathCard = event.detail?.card ?? null;
   }
@@ -8651,6 +9496,7 @@ window.addEventListener("wrath:reyath-position", (event) => {
     4
   );
 
+  if (column !== reyathPosition.column || row !== reyathPosition.row) gameAudio.effect("move");
   reyathPosition.column = column;
   reyathPosition.row = row;
 
@@ -8703,9 +9549,12 @@ window.addEventListener("wrath:game-state-updated", (event) => {
 });
 
 window.addEventListener("wrath:reyath-health-change", (event) => {
+  const previousHealth = currentReyathHealth;
   updateReyathHud(event.detail);
   setReyathAnimationState("hurt", 720);
-  playGameSound("damage");
+  if (gameStarted && !gameOver && currentReyathHealth < previousHealth) {
+    gameAudio.effect(currentReyathHealth === 0 ? "reyathDeath" : "hurt");
+  }
   appendGameLog(
     `Reyath lost ${event.detail?.damage ?? 0} health and retreated to the Hollow.`,
     "success"
@@ -8719,6 +9568,14 @@ window.addEventListener("wrath:reyath-state-change", (event) => {
 
 window.addEventListener("wrath:player-stat-change", (event) => {
   const detail = event.detail ?? {};
+  // Count an armor-absorbed hit as damage, but never double up when HP and AR
+  // change together. A lethal hit has its own player-defeated cue.
+  if (detail.healthDelta < 0 || detail.armorDelta < 0) {
+    if (!detail.player?.defeated) gameAudio.effect("damage");
+  }
+  if (detail.healthDelta > 0 || detail.armorDelta > 0) gameAudio.effect("heal");
+  if (detail.healthDelta > 0) startPlayerGainEffect(detail.playerId, "heart");
+  if (detail.armorDelta > 0) startPlayerGainEffect(detail.playerId, "armor");
   const inventory = document.querySelector(
     `.inventory-card[data-player="${detail.playerId}"]`
   );
@@ -8730,7 +9587,6 @@ window.addEventListener("wrath:player-stat-change", (event) => {
       damaged ? "hurt" : "heal",
       620
     );
-    playGameSound(damaged ? "damage" : "heal");
     inventory?.classList.remove("is-damaged", "is-healed");
     requestAnimationFrame(() => {
       inventory?.classList.add(damaged ? "is-damaged" : "is-healed");
@@ -8745,11 +9601,10 @@ window.addEventListener("wrath:player-stat-change", (event) => {
   }
 
   if (detail.armorDelta) {
-    setPlayerAnimationState(detail.playerId, "armor", 620);
+    setPlayerAnimationState(detail.playerId, detail.armorDelta > 0 ? "armor-gain" : "armor", 620);
     inventory?.classList.remove("is-armored");
     requestAnimationFrame(() => inventory?.classList.add("is-armored"));
     window.setTimeout(() => inventory?.classList.remove("is-armored"), 620);
-    playGameSound("armor");
     appendGameLog(
       `Player ${detail.playerId} ${detail.armorDelta < 0 ? "lost" : "gained"} ${Math.abs(detail.armorDelta)} armor.`
     );
@@ -8773,7 +9628,6 @@ window.addEventListener("wrath:player-stat-change", (event) => {
     window.setTimeout(() => {
       inventory?.classList.remove("is-perk-updated");
     }, 720);
-    playGameSound("heal");
     appendGameLog(
       `Player ${detail.playerId} unlocked ${detail.perksAdded.join(", ")}.`,
       "success"
@@ -8809,7 +9663,7 @@ window.addEventListener("wrath:player-defeated", (event) => {
     sprite.material.opacity = 0.2;
   }
 
-  playGameSound("defeat");
+  gameAudio.effect("playerDeath");
 
   if (playerId === activePlayer) {
     activePlayerMovement = 0;
