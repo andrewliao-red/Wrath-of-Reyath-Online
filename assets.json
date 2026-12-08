@@ -1686,82 +1686,82 @@
     "locations": [
       {
         "id": 1,
-        "name": "Location 01",
+        "name": "Tiger Sugar",
         "texture": "location-01"
       },
       {
         "id": 2,
-        "name": "Location 02",
+        "name": "Antonio's Pizza",
         "texture": "location-02"
       },
       {
         "id": 3,
-        "name": "Location 03",
+        "name": "Ten One Teahouse",
         "texture": "location-03"
       },
       {
         "id": 4,
-        "name": "Yas Chicken",
+        "name": "The Hollow",
         "texture": "location-04"
       },
       {
         "id": 5,
-        "name": "Location 05",
+        "name": "Sneaker Junkies",
         "texture": "location-05"
       },
       {
         "id": 6,
-        "name": "Location 06",
+        "name": "Brown Bookstore",
         "texture": "location-06"
       },
       {
         "id": 7,
-        "name": "Location 07",
+        "name": "Avon Theater",
         "texture": "location-07"
       },
       {
         "id": 8,
-        "name": "Location 08",
+        "name": "Starbucks",
         "texture": "location-08"
       },
       {
         "id": 9,
-        "name": "Location 09",
+        "name": "Chinatown",
         "texture": "location-09"
       },
       {
         "id": 10,
-        "name": "Location 10",
+        "name": "Shake Shack",
         "texture": "location-10"
       },
       {
         "id": 11,
-        "name": "Location 11",
+        "name": "Chipotle",
         "texture": "location-11"
       },
       {
         "id": 12,
-        "name": "Starbucks",
+        "name": "Mala Noodles",
         "texture": "location-12"
       },
       {
         "id": 13,
-        "name": "Tiger Sugar",
+        "name": "Thayer Street Billboard",
         "texture": "location-13"
       },
       {
         "id": 14,
-        "name": "Location 14",
+        "name": "CVS Pharmacy",
         "texture": "location-14"
       },
       {
         "id": 15,
-        "name": "Location 15",
+        "name": "Urban Outfitters",
         "texture": "location-15"
       },
       {
         "id": 16,
-        "name": "The Hollow",
+        "name": "Yas Chicken",
         "texture": "location-16"
       }
     ]
